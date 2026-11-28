@@ -43,8 +43,6 @@ import {
   getOriginalWH,
   defaultMailBody,
   defaultMailSubject,
-  flattenPdf,
-  base64ToArrayBuffer,
 } from "../constant/Utils";
 import RenderPdf from "../components/pdf/RenderPdf";
 import { useNavigate } from "react-router";

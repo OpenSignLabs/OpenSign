@@ -2612,6 +2612,10 @@ export const embedWidgetsToDoc = async (
     form?.flatten();
   }
   if (!hasError) {
+    if (widgets.length === 0) {
+      pdfDoc.getForm().flatten();
+    }
+    _removeWidgetAnnotations(pdfDoc);
     const pdfBytes = await pdfDoc.saveAsBase64({ useObjectStreams: false });
     return pdfBytes;
   } else {
@@ -4243,38 +4247,26 @@ function _drawOptionList(page, field, rect, font) {
 /** Remove only Widget annotations; preserve links, stamps, comments, etc. */
 function _removeWidgetAnnotations(pdfDoc) {
   for (const page of pdfDoc.getPages()) {
-    try {
-      const annotationsRef = page.node.get(PDFName.of("Annots"));
-      if (!annotationsRef) continue;
+    const annotations = page.node.lookupMaybe(PDFName.of("Annots"), PDFArray);
+    if (!annotations) continue;
 
-      const annotations = pdfDoc.context.lookup(annotationsRef);
-      if (!annotations || !annotations.asArray) continue;
+    const filtered = annotations.asArray().filter((annotRef) => {
+      const annot = pdfDoc.context.lookup(annotRef);
+      return (
+        annot &&
+        (!(annot instanceof PDFDict) ||
+          annot.get(PDFName.of("Subtype"))?.toString() !== "/Widget")
+      );
+    });
 
-      const filtered = annotations.asArray().filter((annotRef) => {
-        try {
-          const annot = pdfDoc.context.lookup(annotRef);
-          const subtype = annot?.get(PDFName.of("Subtype"));
-          return subtype?.toString() !== "/Widget";
-        } catch {
-          return true;
-        }
-      });
-
-      if (filtered.length === 0) {
-        page.node.delete(PDFName.of("Annots"));
-      } else {
-        page.node.set(PDFName.of("Annots"), pdfDoc.context.obj(filtered));
-      }
-    } catch {
-      /* best effort */
+    if (filtered.length === 0) {
+      page.node.delete(PDFName.of("Annots"));
+    } else {
+      page.node.set(PDFName.of("Annots"), pdfDoc.context.obj(filtered));
     }
   }
 
-  try {
-    pdfDoc.catalog.delete(PDFName.of("AcroForm"));
-  } catch {
-    /* best effort */
-  }
+  pdfDoc.catalog.delete(PDFName.of("AcroForm"));
 }
 
 export const mailTemplate = (param) => {

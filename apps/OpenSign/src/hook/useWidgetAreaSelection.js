@@ -87,7 +87,10 @@ export default function useWidgetAreaSelection({
       )
         return;
       if (event.key === "Escape") clearSelection();
-      if (event.key === "Delete" && selection?.widgets.length) {
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        selection?.widgets.length
+      ) {
         event.preventDefault();
         deleteSelection();
       }
@@ -136,12 +139,17 @@ export default function useWidgetAreaSelection({
   };
 
   const onPointerDownCapture = (event) => {
-    if (!enabled || event.target.closest("[data-widget-selection-delete]"))
+    if (
+      !enabled ||
+      event.target.closest(
+        "[data-widget-selection-copy], [data-widget-selection-delete]"
+      )
+    )
       return;
     suppressClickRef.current = false;
     clearSelection();
     if (
-      !event.ctrlKey ||
+      !(event.ctrlKey || event.metaKey) ||
       event.button !== 0 ||
       event.pointerType !== "mouse" ||
       isEditing(event.target) ||
