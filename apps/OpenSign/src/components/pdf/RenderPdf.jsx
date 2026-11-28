@@ -24,6 +24,7 @@ import { useTranslation } from "react-i18next";
 import usePdfPinchZoom from "../../hook/usePdfPinchZoom";
 import useMobilePdfHeight from "../../hook/useMobilePdfHeight";
 import { useDispatch, useSelector } from "react-redux";
+import { setPrefillImg } from "../../redux/reducers/widgetSlice";
 import Guidelines from "./Guidelines";
 import CanvasGuidelines from "./CanvasGuidelines";
 import { useGuidelinesContext } from "../../context/GuidelinesContext";
@@ -33,6 +34,28 @@ import { useDrop } from "react-dnd";
 import WidgetsDragPreview from "./WidgetsDragPreview";
 import { useScroll } from "../../context/ScrollPdfContext";
 import useWidgetAreaSelection from "../../hook/useWidgetAreaSelection";
+import useTouchDraw from "../../hook/useTouchDraw";
+
+const getWidgetName = (widget) => widget?.options?.name || widget?.name || "";
+
+const getUniqueWidgetName = (widget, existingWidgets) => {
+  const names = new Set(
+    existingWidgets
+      .map((item) => getWidgetName(item))
+      .filter(Boolean)
+      .map((name) => name.trim().toLowerCase())
+  );
+  const widgetType = widget?.type || "widget";
+  let count =
+    existingWidgets.filter((item) => item?.type === widget?.type).length + 1;
+  let name = `${widgetType}-${generateId(6)}-${count}`;
+
+  while (names.has(name.trim().toLowerCase())) {
+    count += 1;
+    name = `${widgetType}-${generateId(6)}-${count}`;
+  }
+  return name;
+};
 
 function RenderPdf(props) {
   const { t } = useTranslation();
@@ -65,6 +88,7 @@ function RenderPdf(props) {
   const { scrollRef } = useScroll();
   // Internal count of total pages (set from Document onLoadSuccess)
   const [allPagesCount, setAllPagesCount] = useState(0);
+  const [isSelectionCopied, setIsSelectionCopied] = useState(false);
   const isWidgetDrop = useRef(false);
   const [, drop] = useDrop({
     accept: "BOX",
@@ -134,6 +158,7 @@ function RenderPdf(props) {
   const isGuestSigner = localStorage.getItem("isGuestSigner");
   const isLoadRoute = window.location.pathname.startsWith("/load/");
   const scrollTriggerId = useSelector((state) => state.widget.scrollTriggerId);
+  const prefillImg = useSelector((state) => state.widget.prefillImg);
   const isOpen = useSelector((state) => state.sidebar.isOpen);
   const pdfContainerRef = useRef(null);
   const usesFlatWidgetPositions = props.isSignYourself && !props.isSelfSign;
@@ -156,6 +181,56 @@ function RenderPdf(props) {
     scale: props.scale || 1,
     clearActiveWidget: props.setCurrWidgetsDetails
   });
+  const widgetPositions = props.isSignYourself
+    ? props.xyPosition
+    : props.signerPos;
+  const setWidgetPositions = props.isSignYourself
+    ? props.setXyPosition
+    : props.setSignerPos;
+  const copyPrefillImage = useCallback(
+    (widget, newKey) => {
+      if (widget?.type !== "image" && widget?.type !== "draw") return;
+      const image = prefillImg?.find((item) => item?.id === widget.key);
+      if (image) dispatch(setPrefillImg({ ...image, id: newKey }));
+    },
+    [dispatch, prefillImg]
+  );
+  const copySelectedWidgets = useCallback(() => {
+    const selection = widgetAreaSelection.selection;
+    if (!selection?.widgets?.length) return false;
+
+    const selectedWidgets = selection.widgets
+      .map((entry) => {
+        const signer = usesFlatWidgetPositions
+          ? null
+          : (widgetPositions || []).find(
+              (item) => String(item?.Id) === String(entry.signerId)
+            );
+        const page = usesFlatWidgetPositions
+          ? (widgetPositions || []).find(
+              (item) => item.pageNumber === entry.pageNumber
+            )
+          : (signer?.placeHolder || []).find(
+              (item) => item.pageNumber === entry.pageNumber
+            );
+        const widget = page?.pos?.find((item) => item?.key === entry.key);
+        return widget?.type === "qes"
+          ? null
+          : widget && {
+              ...entry,
+              widget
+            };
+      })
+      .filter(Boolean);
+
+    if (!selectedWidgets.length) return false;
+    widgetClipboardRef.current = { widgets: selectedWidgets };
+    setIsSelectionCopied(true);
+    return true;
+  }, [usesFlatWidgetPositions, widgetAreaSelection.selection, widgetPositions]);
+  useEffect(() => {
+    setIsSelectionCopied(false);
+  }, [widgetAreaSelection.selection]);
   const mobileHeight = useMobilePdfHeight(
     scrollRef,
     scaledHeight,
@@ -167,12 +242,6 @@ function RenderPdf(props) {
       props.placeholder ||
       props.isSelfSign ||
       (props.isSignYourself && !props.pdfDetails?.[0]?.IsCompleted);
-    const widgetPositions = props.isSignYourself
-      ? props.xyPosition
-      : props.signerPos;
-    const setWidgetPositions = props.isSignYourself
-      ? props.setXyPosition
-      : props.setSignerPos;
     if ((!canCopyWidgets && !props.handleDeleteWidget) || !setWidgetPositions)
       return undefined;
 
@@ -203,7 +272,10 @@ function RenderPdf(props) {
     const handleWidgetClipboard = (event) => {
       if (event.defaultPrevented || isTextInput(event.target)) return;
 
-      if (event.key === "Delete" && props.handleDeleteWidget) {
+      if (
+        (event.key === "Delete" || event.key === "Backspace") &&
+        props.handleDeleteWidget
+      ) {
         const selectedKey = props.currWidgetsDetails?.key;
         const location = selectedKey && findWidget(selectedKey);
         if (!location) return;
@@ -218,9 +290,16 @@ function RenderPdf(props) {
         return;
       }
 
-      if (!canCopyWidgets || !event.ctrlKey) return;
+      const isPasteEvent = event.type === "paste";
+      const isCopyEvent = event.type === "copy";
+      const isModifierPressed = event.ctrlKey || event.metaKey;
+      if (!canCopyWidgets && !isPasteEvent && !isCopyEvent) return;
 
-      if (event.key.toLowerCase() === "c") {
+      if (isCopyEvent || (!isPasteEvent && event.key?.toLowerCase() === "c")) {
+        if (widgetAreaSelection.selection?.widgets?.length > 1) {
+          if (copySelectedWidgets()) event.preventDefault();
+          return;
+        }
         const selectedKey = props.currWidgetsDetails?.key;
         const location = selectedKey && findWidget(selectedKey);
         if (!location) return;
@@ -238,11 +317,139 @@ function RenderPdf(props) {
         return;
       }
 
-      if (event.key.toLowerCase() !== "v" || !widgetClipboardRef.current)
+      if (
+        (!isPasteEvent && event.key.toLowerCase() !== "v") ||
+        !widgetClipboardRef.current
+      )
         return;
 
       event.preventDefault();
       const clipboard = widgetClipboardRef.current;
+      if (clipboard.widgets?.length) {
+        const targetPageNumber =
+          pasteTargetRef.current?.pageNumber || props.pageNumber || 1;
+        const targetX = pasteTargetRef.current?.xPosition;
+        const targetY = pasteTargetRef.current?.yPosition;
+        const sourceX = Math.min(
+          ...clipboard.widgets.map(({ widget }) => widget.xPosition)
+        );
+        const sourceY = Math.min(
+          ...clipboard.widgets.map(({ widget }) => widget.yPosition)
+        );
+        const selectedSignerId =
+          props.uniqueId || props.currWidgetsDetails?.signerId;
+        const selectedSigner = (widgetPositions || []).find(
+          (item) =>
+            String(item?.Id) === String(selectedSignerId) &&
+            item?.Role !== "prefill"
+        );
+        const fallbackSigner = (widgetPositions || []).find(
+          (item) => item?.Role !== "prefill"
+        );
+        const signerDestination = selectedSigner || fallbackSigner;
+        if (signerDestination?.SignerRole?.toLowerCase() === "viewer") {
+          alert(t("viewer-no-widgets"));
+          return;
+        }
+
+        const existingWidgets = usesFlatWidgetPositions
+          ? (widgetPositions || []).flatMap((page) => page.pos || [])
+          : (widgetPositions || []).flatMap((signer) =>
+              (signer.placeHolder || []).flatMap((page) => page.pos || [])
+            );
+        const pastedWidgets = [];
+        const pastedWidgetsBySigner = new Map();
+        clipboard.widgets.forEach(({ widget, signerId }) => {
+          const sourceSigner = (widgetPositions || []).find(
+            (item) => String(item?.Id) === String(signerId)
+          );
+          const destinationSigner =
+            sourceSigner?.Role === "prefill" ? sourceSigner : signerDestination;
+          if (!destinationSigner && !usesFlatWidgetPositions) return;
+
+          const pastedWidget = {
+            ...widget,
+            key: randomId(),
+            xPosition:
+              targetX === undefined
+                ? widget.xPosition
+                : targetX + widget.xPosition - sourceX,
+            yPosition:
+              targetY === undefined
+                ? widget.yPosition
+                : targetY + widget.yPosition - sourceY,
+            options: {
+              ...widget.options,
+              name: getUniqueWidgetName(widget, [
+                ...existingWidgets,
+                ...pastedWidgets
+              ])
+            }
+          };
+          copyPrefillImage(widget, pastedWidget.key);
+          pastedWidgets.push(pastedWidget);
+          if (!usesFlatWidgetPositions) {
+            const signerWidgets =
+              pastedWidgetsBySigner.get(String(destinationSigner.Id)) || [];
+            signerWidgets.push(pastedWidget);
+            pastedWidgetsBySigner.set(
+              String(destinationSigner.Id),
+              signerWidgets
+            );
+          }
+        });
+        if (!pastedWidgets.length) return;
+
+        if (usesFlatWidgetPositions) {
+          const targetPage = (widgetPositions || []).find(
+            (page) => page.pageNumber === targetPageNumber
+          );
+          const updatedPages = targetPage
+            ? widgetPositions.map((page) =>
+                page.pageNumber === targetPageNumber
+                  ? { ...page, pos: [...(page.pos || []), ...pastedWidgets] }
+                  : page
+              )
+            : [
+                ...(widgetPositions || []),
+                { pageNumber: targetPageNumber, pos: pastedWidgets }
+              ];
+          setWidgetPositions(updatedPages);
+        } else {
+          setWidgetPositions(
+            widgetPositions.map((signer) => {
+              const widgetsForSigner = pastedWidgetsBySigner.get(
+                String(signer.Id)
+              );
+              if (!widgetsForSigner) return signer;
+              const pages = signer.placeHolder || [];
+              const targetPage = pages.find(
+                (page) => page.pageNumber === targetPageNumber
+              );
+              const updatedPages = targetPage
+                ? pages.map((page) =>
+                    page.pageNumber === targetPageNumber
+                      ? {
+                          ...page,
+                          pos: [...(page.pos || []), ...widgetsForSigner]
+                        }
+                      : page
+                  )
+                : [
+                    ...pages,
+                    { pageNumber: targetPageNumber, pos: widgetsForSigner }
+                  ];
+              return { ...signer, placeHolder: updatedPages };
+            })
+          );
+        }
+        props.setCurrWidgetsDetails?.({
+          ...pastedWidgets[pastedWidgets.length - 1],
+          pageNumber: targetPageNumber
+        });
+        pasteTargetRef.current = null;
+        return;
+      }
       if (clipboard.widget?.type === "qes") {
         widgetClipboardRef.current = null;
         return;
@@ -299,6 +506,7 @@ function RenderPdf(props) {
             name: `${clipboard.widget.type}-${generateId(6)}-${widgetCount + 1}`
           }
         };
+        copyPrefillImage(clipboard.widget, pastedWidget.key);
         const updatedPages = targetPage
           ? pages.map((page) =>
               page.pageNumber === targetPageNumber
@@ -340,6 +548,7 @@ function RenderPdf(props) {
           name: `${clipboard.widget.type}-${generateId(6)}-1`
         }
       };
+      copyPrefillImage(clipboard.widget, pastedWidget.key);
       const updatedPages = targetPage
         ? widgetPositions.map((page) =>
             page.pageNumber === targetPageNumber
@@ -359,7 +568,13 @@ function RenderPdf(props) {
     };
 
     window.addEventListener("keydown", handleWidgetClipboard);
-    return () => window.removeEventListener("keydown", handleWidgetClipboard);
+    window.addEventListener("copy", handleWidgetClipboard);
+    window.addEventListener("paste", handleWidgetClipboard);
+    return () => {
+      window.removeEventListener("keydown", handleWidgetClipboard);
+      window.removeEventListener("copy", handleWidgetClipboard);
+      window.removeEventListener("paste", handleWidgetClipboard);
+    };
   }, [
     props.currWidgetsDetails,
     props.handleDeleteWidget,
@@ -373,7 +588,10 @@ function RenderPdf(props) {
     props.setXyPosition,
     props.signerPos,
     props.uniqueId,
-    props.xyPosition
+    props.xyPosition,
+    copySelectedWidgets,
+    widgetAreaSelection.selection,
+    copyPrefillImage
   ]);
 
   // Refs for drawing Text Input widget — avoids re-rendering the full tree on
@@ -720,16 +938,8 @@ function RenderPdf(props) {
     !props.currWidgetsDetails?.key &&
     !props.isDragging;
 
-  const handlePointerDown = (e) => {
-    if (!canDrawTextWidget) {
-      return;
-    }
-
-    // Disable drawing on mobile/touch devices to avoid conflicts with pinch-to-zoom
-    if (isMobile || e.pointerType !== "mouse") {
-      return;
-    }
-
+  const startDrawing = (e) => {
+    justDrewRef.current = false;
     // Don't draw if clicking on an existing widget
     if (e.target.closest(".signYourselfBlock")) {
       return;
@@ -757,6 +967,14 @@ function RenderPdf(props) {
     drawStartRef.current = { x, y, pageX, pageY, pageNum: drawPageNum };
     drawEndRef.current = { x, y, pageX, pageY };
     setIsDrawing(true); // single setState to mount the overlay div
+  };
+
+  const handlePointerDown = (e) => {
+    justDrewRef.current = false;
+    if (!canDrawTextWidget || e.pointerType !== "mouse" || e.button !== 0) {
+      return;
+    }
+    startDrawing(e);
   };
 
   //`handlePointerMove` function is used to draw text widget on pdf
@@ -801,14 +1019,19 @@ function RenderPdf(props) {
     }
   };
 
+  const cancelDrawing = () => {
+    isDrawingRef.current = false;
+    drawStartRef.current = null;
+    drawEndRef.current = null;
+    setIsDrawing(false);
+  };
+
   const handlePointerUp = (e) => {
     if (!isDrawingRef.current || !drawStartRef.current || !drawEndRef.current) {
-      isDrawingRef.current = false;
-      drawStartRef.current = null;
-      drawEndRef.current = null;
-      setIsDrawing(false);
+      cancelDrawing();
       return;
     }
+    if (e) handlePointerMove(e);
 
     // Use page-relative coordinates for widget dimensions and position
     const pageWidth = Math.abs(
@@ -879,11 +1102,15 @@ function RenderPdf(props) {
     }
 
     // Reset drawing state
-    isDrawingRef.current = false;
-    drawStartRef.current = null;
-    drawEndRef.current = null;
-    setIsDrawing(false); // single setState to unmount the overlay div
+    cancelDrawing();
   };
+
+  useTouchDraw(pdfContainerRef, Boolean(canDrawTextWidget), {
+    onStart: startDrawing,
+    onMove: handlePointerMove,
+    onEnd: handlePointerUp,
+    onCancel: cancelDrawing
+  });
 
   // Helper: render widgets for a specific page number.
   // Creates per-page bound posWidth/posHeight so getContainerScale uses the
@@ -1130,6 +1357,52 @@ function RenderPdf(props) {
   const pdfDataBase64 = `data:application/pdf;base64,${props.pdfBase64Url}`;
 
   const totalPages = allPagesCount || 1;
+  const handlePdfClick = useCallback(
+    (event) => {
+      if (justDrewRef.current) {
+        justDrewRef.current = false;
+        return;
+      }
+      if (
+        event.target.closest(
+          "[data-widget-selection-copy], [data-widget-selection-delete]"
+        )
+      )
+        return;
+      if (event.target.closest(".signYourselfBlock")) return;
+
+      const pageContainer = event.target.closest("[data-page-number]");
+      if (pageContainer) {
+        const pageNumber = Number(pageContainer.dataset.pageNumber);
+        const pageRect = pageContainer.getBoundingClientRect();
+        const containerScale = getContainerScale(
+          props.pdfOriginalWH,
+          pageNumber,
+          props.containerWH
+        );
+        pasteTargetRef.current = {
+          pageNumber,
+          xPosition:
+            (event.clientX - pageRect.left) /
+            (containerScale * (props.scale || 1)),
+          yPosition:
+            (event.clientY - pageRect.top) /
+            (containerScale * (props.scale || 1))
+        };
+      }
+      props.setCurrWidgetsDetails && props.setCurrWidgetsDetails({});
+      showGuidelines(false);
+      showCanvasGuidelines(false);
+    },
+    [
+      props.containerWH,
+      props.pdfOriginalWH,
+      props.scale,
+      props.setCurrWidgetsDetails,
+      showCanvasGuidelines,
+      showGuidelines
+    ]
+  );
 
   return (
     <>
@@ -1181,6 +1454,7 @@ function RenderPdf(props) {
             data-pdf-transform-target
             style={{
               cursor: canDrawTextWidget ? "crosshair" : "default",
+              WebkitTouchCallout: canDrawTextWidget ? "none" : undefined,
               // ✅ top left so content expands into spacer — scroll handles horizontal
               width: props.containerWH?.width,
               transform: `scale(${props?.scale || 1})`, // ✅ both platforms
@@ -1194,11 +1468,18 @@ function RenderPdf(props) {
               drop && drop(node);
             }}
             onPointerDown={handlePointerDown}
-            onPointerMove={handlePointerMove}
-            onPointerUp={handlePointerUp}
+            onPointerMove={(event) => {
+              if (event.pointerType === "mouse") handlePointerMove(event);
+            }}
+            onPointerUp={(event) => {
+              if (event.pointerType === "mouse") handlePointerUp(event);
+            }}
+            onPointerCancel={(event) => {
+              if (event.pointerType === "mouse") cancelDrawing();
+            }}
             {...widgetAreaSelection.handlers}
-            onPointerLeave={() => {
-              if (isDrawing) {
+            onPointerLeave={(event) => {
+              if (isDrawing && event.pointerType === "mouse") {
                 handlePointerUp();
               }
             }}
@@ -1215,39 +1496,6 @@ function RenderPdf(props) {
                 props.setPdfLoad(true);
                 props.pageDetails(pdf);
               }}
-              onClick={(e) => {
-                if (justDrewRef.current) {
-                  justDrewRef.current = false;
-                  return;
-                }
-                // Don't deselect when clicking on a widget — widgets are now
-                // inside per-page containers within <Document>, so their click
-                // events bubble here. Without this guard the widget's own
-                // setCurrWidgetsDetails(pos) is immediately overwritten by {}.
-                if (e.target.closest(".signYourselfBlock")) return;
-                const pageContainer = e.target.closest("[data-page-number]");
-                if (pageContainer) {
-                  const pageNumber = Number(pageContainer.dataset.pageNumber);
-                  const pageRect = pageContainer.getBoundingClientRect();
-                  const containerScale = getContainerScale(
-                    props.pdfOriginalWH,
-                    pageNumber,
-                    props.containerWH
-                  );
-                  pasteTargetRef.current = {
-                    pageNumber,
-                    xPosition:
-                      (e.clientX - pageRect.left) /
-                      (containerScale * (props.scale || 1)),
-                    yPosition:
-                      (e.clientY - pageRect.top) /
-                      (containerScale * (props.scale || 1))
-                  };
-                }
-                props.setCurrWidgetsDetails && props.setCurrWidgetsDetails({});
-                showGuidelines(false);
-                showCanvasGuidelines(false);
-              }}
               file={pdfDataBase64}
             >
               {Array.from({ length: totalPages }, (_, i) => i + 1).map(
@@ -1260,6 +1508,7 @@ function RenderPdf(props) {
                     data-page-number={pageNum}
                     id={pageNum === props.pageNumber ? "container" : undefined}
                     className="relative"
+                    onClick={handlePdfClick}
                     style={
                       pageNum < totalPages
                         ? { marginBottom: "14px" }
@@ -1337,26 +1586,54 @@ function RenderPdf(props) {
               }}
             />
             {widgetAreaSelection.selection && (
-              <button
-                type="button"
-                data-widget-selection-delete
-                aria-label={`${t("delete")} (${widgetAreaSelection.selection.widgets.length})`}
-                className="op-btn op-btn-xs op-btn-error"
+              <div
+                className="flex gap-1"
                 style={{
                   position: "absolute",
                   left: widgetAreaSelection.selection.left,
                   top: Math.max(0, widgetAreaSelection.selection.top - 28),
                   zIndex: 10000
                 }}
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={widgetAreaSelection.deleteSelection}
               >
-                <i
-                  className="fa-light fa-trash-can text-xm"
-                  aria-hidden="true"
-                />
-                ({widgetAreaSelection.selection.widgets.length})
-              </button>
+                <button
+                  type="button"
+                  data-widget-selection-delete
+                  aria-label={`${t("delete")} (${widgetAreaSelection.selection.widgets.length})`}
+                  className="op-btn op-btn-xs op-btn-error"
+                  onPointerDown={(event) => event.stopPropagation()}
+                  onMouseDown={(event) => event.stopPropagation()}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    widgetAreaSelection.deleteSelection();
+                  }}
+                >
+                  <i
+                    className="fa-light fa-trash-can text-xm"
+                    aria-hidden="true"
+                  />
+                  ({widgetAreaSelection.selection.widgets.length})
+                </button>
+                {widgetAreaSelection.selection.widgets.length > 1 && (
+                  <button
+                    type="button"
+                    data-widget-selection-copy
+                    aria-label={`${t(
+                      isSelectionCopied ? "copied" : "copy"
+                    )} (${widgetAreaSelection.selection.widgets.length})`}
+                    className="op-btn op-btn-xs op-btn-info"
+                    onPointerDown={(event) => event.stopPropagation()}
+                    onClick={copySelectedWidgets}
+                  >
+                    <span className="relative inline-flex" aria-hidden="true">
+                      <i className="fa-light fa-copy text-xm" />
+                      {isSelectionCopied && (
+                        <i className="fa-solid fa-check absolute -right-1 -bottom-1 rounded-full bg-white px-[2px] py-[1px] text-[8px] text-[#2f6aa6]" />
+                      )}
+                    </span>
+                    ({widgetAreaSelection.selection.widgets.length})
+                  </button>
+                )}
+              </div>
             )}
             {/* Drawing rectangle overlay for Text Input widget */}
             {isDrawing && (
@@ -1364,8 +1641,8 @@ function RenderPdf(props) {
                 ref={drawingOverlayRef}
                 style={{
                   position: "absolute",
-                  left: "0px",
-                  top: "0px",
+                  left: (drawStartRef.current?.x || 0) / (props.scale || 1),
+                  top: (drawStartRef.current?.y || 0) / (props.scale || 1),
                   width: "0px",
                   height: "0px",
                   border: "2px dashed #007bff",

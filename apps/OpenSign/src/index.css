@@ -2811,13 +2811,15 @@ body > .op-modal .op-modal-box {
     background: transparent !important;
   }
 
-  .os-editor-artboard > .os-recipient-rail #navbar {
+  .os-editor-artboard > .os-recipient-rail #navbar,
+  .os-selfsign-iphone-dock {
     z-index: 100 !important;
     background: var(--os-paper);
     box-shadow: 0 -12px 28px rgba(6, 22, 47, 0.12);
   }
 
-  .os-editor-artboard > .os-recipient-rail #navbar .os-widget-dock {
+  .os-editor-artboard > .os-recipient-rail #navbar .os-widget-dock,
+  .os-selfsign-iphone-dock .os-widget-dock {
     background: var(--os-paper) !important;
   }
 

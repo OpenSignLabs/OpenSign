@@ -50,6 +50,14 @@ export const encodeMimeAddress = address => {
   return match ? `=?UTF-8?B?${encodedName}?= <${match[2]}>` : `=?UTF-8?B?${encodedName}?=`;
 };
 
+export const encodeMimeSubject = subject => {
+  const value = normalizeMailSubject(subject).replace(/[\r\n]+/g, ' ');
+  if (/^[\x00-\x7F]*$/.test(value)) return value;
+
+  const encodedSubject = Buffer.from(value, 'utf8').toString('base64');
+  return `=?UTF-8?B?${encodedSubject}?=`;
+};
+
 // Function to create a raw email message
 const makeEmail = async (
   to,
@@ -154,7 +162,7 @@ const makeEmail = async (
       bccHeader,
       ccHeader,
       replyToHeader,
-      `Subject: ${normalizeMailSubject(subject)}\n\n`,
+      `Subject: ${encodeMimeSubject(subject)}\n\n`,
       '--' + boundary + '\n',
       'Content-Type: text/html; charset="UTF-8"\n',
       'MIME-Version: 1.0\n\n',
@@ -172,7 +180,7 @@ const makeEmail = async (
       bccHeader,
       ccHeader,
       replyToHeader,
-      `Subject: ${normalizeMailSubject(subject)}\n\n`,
+      `Subject: ${encodeMimeSubject(subject)}\n\n`,
       '--' + boundary + '\n',
       'Content-Type: text/html; charset="UTF-8"\n',
       'MIME-Version: 1.0\n\n',
