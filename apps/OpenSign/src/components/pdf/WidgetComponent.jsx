@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import ModalUi from "../../primitives/ModalUi";
 import RecipientList from "./RecipientList";
 import WidgetList from "./WidgetList";
@@ -18,6 +19,8 @@ function WidgetComponent(props) {
   const { t } = useTranslation();
   const { width } = useWindowSize();
   const isMobile = width > 0 && width < 767;
+  const portalMobileDock =
+    isMobile && props.portalIPhoneDock && /iPhone/i.test(navigator.userAgent);
   const signRef = useRef(null);
   const userInformation = localStorage.getItem("UserInformation");
   const [isSignersModal, setIsSignersModal] = useState(false);
@@ -156,75 +159,79 @@ function WidgetComponent(props) {
     )?.blockColor;
     return widgetBoxColor;
   };
+  const renderMobileDock = () => (
+    <div
+      id="navbar"
+      className={`os-mobile-widget-navbar fixed bottom-0 right-0 z-[1000] w-full${portalMobileDock ? " os-selfsign-iphone-dock" : ""}`}
+    >
+      {props.isSigners && (
+        <div className="w-full mb-[5px] flex justify-center items-center gap-1">
+          <button
+            type="button"
+            data-tut="recipientArea"
+            aria-haspopup="dialog"
+            className="w-full ml-[5px] op-select op-select-bordered text-left flex items-center justify-between bg-none"
+            onClick={() => handleModal()}
+            style={{
+              backgroundColor:
+                props.roleName === "prefill"
+                  ? "#edf6fc"
+                  : handleBlockColor() || "#edf6fc"
+            }}
+          >
+            <span className="truncate">{handleSelectRecipient()}</span>
+            <i className="fa-light fa-chevron-down ml-2 shrink-0 text-xs"></i>
+          </button>
+
+          <div className="w-[18%]">
+            {props.handleAddSigner ? (
+              <button
+                data-tut="reactourAddbtn"
+                onClick={() => props.handleAddSigner()}
+                className="op-btn op-btn-accent"
+              >
+                <i className="fa-light fa-plus "></i>
+              </button>
+            ) : (
+              props.setIsAddSigner && (
+                <button
+                  data-tut="addRecipient"
+                  onClick={() => props.setIsAddSigner(true)}
+                  className="op-btn op-btn-accent"
+                >
+                  <i className="fa-light fa-plus"></i>
+                </button>
+              )
+            )}
+          </div>
+        </div>
+      )}
+
+      <div
+        data-tut="addWidgets"
+        className="os-widget-dock bg-base-100 border-[2px]"
+      >
+        <div className="flex whitespace-nowrap overflow-x-scroll pt-[10px] pb-[5px] pr-[5px]">
+          <WidgetList
+            updateWidgets={handleWidgetType}
+            handleDivClick={props.handleDivClick}
+            handleMouseLeave={props.handleMouseLeave}
+            signRef={signRef}
+            marginLeft={5}
+            isMobile={isMobile}
+            addPositionOfSignature={props.addPositionOfSignature}
+          />
+        </div>
+      </div>
+    </div>
+  );
   return (
     <>
       {isMobile ? (
-        !props.isMailSend && (
-          <div
-            id="navbar"
-            className="os-mobile-widget-navbar fixed bottom-0 right-0 z-[1000] w-full"
-          >
-            {props.isSigners && (
-              <div className="w-full mb-[5px] flex justify-center items-center gap-1">
-                <button
-                  type="button"
-                  data-tut="recipientArea"
-                  aria-haspopup="dialog"
-                  className="w-full ml-[5px] op-select op-select-bordered text-left flex items-center justify-between bg-none"
-                  onClick={() => handleModal()}
-                  style={{
-                    backgroundColor:
-                      props.roleName === "prefill"
-                        ? "#edf6fc"
-                        : handleBlockColor() || "#edf6fc"
-                  }}
-                >
-                  <span className="truncate">{handleSelectRecipient()}</span>
-                  <i className="fa-light fa-chevron-down ml-2 shrink-0 text-xs"></i>
-                </button>
-
-                <div className="w-[18%]">
-                  {props.handleAddSigner ? (
-                    <button
-                      data-tut="reactourAddbtn"
-                      onClick={() => props.handleAddSigner()}
-                      className="op-btn op-btn-accent"
-                    >
-                      <i className="fa-light fa-plus "></i>
-                    </button>
-                  ) : (
-                    props.setIsAddSigner && (
-                      <button
-                        data-tut="addRecipient"
-                        onClick={() => props.setIsAddSigner(true)}
-                        className="op-btn op-btn-accent"
-                      >
-                        <i className="fa-light fa-plus"></i>
-                      </button>
-                    )
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div
-              data-tut="addWidgets"
-              className="os-widget-dock bg-base-100 border-[2px]"
-            >
-              <div className="flex whitespace-nowrap overflow-x-scroll pt-[10px] pb-[5px] pr-[5px]">
-                <WidgetList
-                  updateWidgets={handleWidgetType}
-                  handleDivClick={props.handleDivClick}
-                  handleMouseLeave={props.handleMouseLeave}
-                  signRef={signRef}
-                  marginLeft={5}
-                  isMobile={isMobile}
-                  addPositionOfSignature={props.addPositionOfSignature}
-                />
-              </div>
-            </div>
-          </div>
-        )
+        !props.isMailSend &&
+        (portalMobileDock
+          ? createPortal(renderMobileDock(), document.body)
+          : renderMobileDock())
       ) : (
         <div
           data-tut={props.dataTut}

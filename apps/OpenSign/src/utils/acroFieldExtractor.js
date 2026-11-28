@@ -3,6 +3,7 @@ import {
   PDFName,
   PDFCheckBox,
   PDFDropdown,
+  PDFOptionList,
   PDFRadioGroup,
   PDFSignature,
   PDFTextField
@@ -54,28 +55,28 @@ const extractFontSize = (field) => {
 };
 
 const isFieldFilled = (field) => {
-  try {
-    if (field instanceof PDFCheckBox) return field.isChecked?.() || false;
+  if (field instanceof PDFCheckBox) return field.isChecked();
 
-    if (field instanceof PDFTextField) {
-      return Boolean(field.getText?.()?.trim());
-    }
-
-    if (field instanceof PDFDropdown || field instanceof PDFRadioGroup) {
-      const selected = field.getSelected?.();
-      return Array.isArray(selected)
-        ? selected.length > 0
-        : Boolean(selected?.trim?.());
-    }
-
-    if (field instanceof PDFSignature) {
-      return Boolean(field.acroField.dict?.get(PDFName.of("V")));
-    }
-
-    return false;
-  } catch {
-    return false;
+  if (field instanceof PDFTextField) {
+    return Boolean(field.getText()?.trim());
   }
+
+  if (
+    field instanceof PDFDropdown ||
+    field instanceof PDFOptionList ||
+    field instanceof PDFRadioGroup
+  ) {
+    const selected = field.getSelected();
+    return Array.isArray(selected)
+      ? selected.length > 0
+      : Boolean(selected?.trim());
+  }
+
+  if (field instanceof PDFSignature) {
+    return Boolean(field.acroField.dict.get(PDFName.of("V")));
+  }
+
+  return false;
 };
 
 const normalizeFieldValue = (value) => {
@@ -504,73 +505,88 @@ export const getAndClearAcroFields = () => {
  * static page content so they cannot remain editable in downloaded PDFs.
  */
 export const clearAcroFields = async (pdfFile) => {
-  const pdfDoc = await PDFDocument.load(pdfFile, { ignoreEncryption: true });
-  const form = pdfDoc.getForm();
-  const fields = form.getFields();
-  const populatedFields = fields.filter(isFieldFilled);
-
-  if (populatedFields.length > 0) {
-    // Remove empty controls before flattening so they do not cover the
-    // auto-detected OpenSign widgets with blank backgrounds or borders.
-    fields.forEach((field) => {
-      if (!isFieldFilled(field)) form.removeField(field);
-    });
-    form.flatten();
-  }
-
   try {
-    const acroFormEntry = pdfDoc.catalog.get(PDFName.of("AcroForm"));
-    const acroForm = pdfDoc.context.lookupMaybe
-      ? pdfDoc.context.lookupMaybe(acroFormEntry)
-      : pdfDoc.context.lookup(acroFormEntry);
-
-    if (acroForm && typeof acroForm.set === "function") {
-      // Avoid pdf-lib form APIs here; some malformed PDFs crash while
-      // iterating/removing fields. Clearing /Fields directly is safer.
-      acroForm.set(PDFName.of("Fields"), pdfDoc.context.obj([]));
-      acroForm.delete(PDFName.of("XFA"));
-      acroForm.delete(PDFName.of("SigFlags"));
-    }
-  } catch {
-    // If AcroForm is malformed, continue with page annotation cleanup.
-  }
-
-  for (const page of pdfDoc.getPages()) {
+    const pdfDoc = await PDFDocument.load(pdfFile, { ignoreEncryption: true });
     try {
-      const annotationsRef = page.node.get(PDFName.of("Annots"));
-      if (!annotationsRef) continue;
+      const form = pdfDoc.getForm();
+      const fields = form.getFields();
+      const populatedFields = fields.filter(isFieldFilled);
 
-      const annotations = pdfDoc.context.lookup(annotationsRef);
-      if (!annotations || !annotations.asArray) continue;
-
-      const filtered = annotations.asArray().filter((annotRef) => {
-        try {
-          const annot = pdfDoc.context.lookup(annotRef);
-          const subtype = annot?.get(PDFName.of("Subtype"));
-          // pdf-lib may leave references to deleted child widgets.
-          return Boolean(annot) && subtype?.toString() !== "/Widget";
-        } catch {
-          return true;
-        }
-      });
-
-      if (filtered.length === 0) {
-        page.node.delete(PDFName.of("Annots"));
-      } else {
-        page.node.set(PDFName.of("Annots"), pdfDoc.context.obj(filtered));
+      if (populatedFields.length > 0) {
+        // Remove empty controls before flattening so they do not cover the
+        // auto-detected OpenSign widgets with blank backgrounds or borders.
+        fields.forEach((field) => {
+          if (!isFieldFilled(field)) form.removeField(field);
+        });
+        form.flatten();
       }
+    } catch (error) {
+      console.warn(
+        "Unable to clear PDF form fields; preserving the PDF",
+        error
+      );
+    }
+
+    try {
+      const acroFormEntry = pdfDoc.catalog.get(PDFName.of("AcroForm"));
+      const acroForm = pdfDoc.context.lookupMaybe
+        ? pdfDoc.context.lookupMaybe(acroFormEntry)
+        : pdfDoc.context.lookup(acroFormEntry);
+
+      if (acroForm && typeof acroForm.set === "function") {
+        // Avoid pdf-lib form APIs here; some malformed PDFs crash while
+        // iterating/removing fields. Clearing /Fields directly is safer.
+        acroForm.set(PDFName.of("Fields"), pdfDoc.context.obj([]));
+        acroForm.delete(PDFName.of("XFA"));
+        acroForm.delete(PDFName.of("SigFlags"));
+      }
+    } catch {
+      // If AcroForm is malformed, continue with page annotation cleanup.
+    }
+
+    for (const page of pdfDoc.getPages()) {
+      try {
+        const annotationsRef = page.node.get(PDFName.of("Annots"));
+        if (!annotationsRef) continue;
+
+        const annotations = pdfDoc.context.lookup(annotationsRef);
+        if (!annotations || !annotations.asArray) continue;
+
+        const filtered = annotations.asArray().filter((annotRef) => {
+          try {
+            const annot = pdfDoc.context.lookup(annotRef);
+            const subtype = annot?.get(PDFName.of("Subtype"));
+            // pdf-lib may leave references to deleted child widgets.
+            return Boolean(annot) && subtype?.toString() !== "/Widget";
+          } catch {
+            return true;
+          }
+        });
+
+        if (filtered.length === 0) {
+          page.node.delete(PDFName.of("Annots"));
+        } else {
+          page.node.set(PDFName.of("Annots"), pdfDoc.context.obj(filtered));
+        }
+      } catch {
+        // best effort cleanup
+      }
+    }
+
+    try {
+      pdfDoc.catalog.delete(PDFName.of("AcroForm"));
     } catch {
       // best effort cleanup
     }
-  }
 
-  try {
-    pdfDoc.catalog.delete(PDFName.of("AcroForm"));
-  } catch {
-    // best effort cleanup
+    return await pdfDoc.save({ useObjectStreams: false });
+  } catch (error) {
+    console.warn(
+      "Unable to clean PDF fields; preserving the original PDF",
+      error
+    );
+    return pdfFile;
   }
-
-  return await pdfDoc.save({ useObjectStreams: false });
 };
 
 export async function isPdfPasswordProtected(pdfBytes) {

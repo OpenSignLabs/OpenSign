@@ -64,7 +64,6 @@ import {
   setSaveSignCheckbox,
   setMyInitial,
   setDefaultSignImg,
-  setIsShowModal,
   resetWidgetState,
   setTypedSignFont,
   setMyStamp
@@ -1238,6 +1237,11 @@ function SignYourSelf() {
 
   const handleDeclineMssg = () => {
     const user = pdfDetails[0]?.DeclineBy?.email;
+    const decliner = pdfDetails[0]?.Signers?.find(
+      (signer) =>
+        signer?.Email?.toLowerCase() === user?.toLowerCase()
+    );
+    const signerName = pdfDetails[0]?.DeclineBy?.Name || decliner?.Name;
     const reason = pdfDetails[0]?.DeclineReason;
     return (
       <div>
@@ -1245,6 +1249,11 @@ function SignYourSelf() {
         {user && (
           <div className="mt-2">
             <span className="font-medium">{t("decline-by")}</span> : {user}
+          </div>
+        )}
+        {signerName && (
+          <div className="mt-2">
+            <span className="font-medium">{t("name")}</span> : {signerName}
           </div>
         )}
         {reason && (
@@ -1577,6 +1586,7 @@ function SignYourSelf() {
                     handleMouseLeave={handleMouseLeave}
                     xyPosition={xyPosition}
                     isSignYourself={true}
+                    portalIPhoneDock={allPages > 1}
                     addPositionOfSignature={addPositionOfSignature}
                     isMailSend={false}
                     setIsTour={setSignTour}

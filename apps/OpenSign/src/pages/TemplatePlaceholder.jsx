@@ -41,9 +41,7 @@ import {
   defaultMailBody,
   defaultMailSubject,
   handleDeleteWidget,
-  nonPresentMaskCss,
-  flattenPdf,
-  base64ToArrayBuffer
+  nonPresentMaskCss
 } from "../constant/Utils";
 import { PDFDocument } from "pdf-lib";
 import RenderPdf from "../components/pdf/RenderPdf";

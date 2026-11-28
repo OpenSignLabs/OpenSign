@@ -1,33 +1,25 @@
-import axios from 'axios';
-import { cloudServerUrl, serverAppId } from '../../Utils.js';
 import { isPendingContactBookUser } from './ContactBookSignupOtp.js';
-const serverUrl = cloudServerUrl; //process.env.SERVER_URL;
-const APPID = serverAppId;
-const masterKEY = process.env.MASTER_KEY;
 
-async function saveUser(userDetails) {
+const normalizeEmail = email => {
+  const [localPart, domain] = email.split('@');
+  return `${localPart.replace(/\./g, '')}@${domain}`;
+};
+
+async function saveUser(userDetails, requestUser) {
   const normalizedEmail = normalizeEmail(userDetails.email.toLowerCase().replace(/\s/g, ''));
   const userQuery = new Parse.Query(Parse.User);
-  userQuery.equalTo('username', userDetails.email);
+  userQuery.equalTo('username', userDetails.email.toLowerCase().replace(/\s/g, ''));
   const userRes = await userQuery.first({ useMasterKey: true });
 
   if (userRes) {
-    const url = `${serverUrl}/loginAs`;
-    const axiosRes = await axios({
-      method: 'POST',
-      url,
-      headers: {
-        'Content-Type': 'application/json;charset=utf-8',
-        'X-Parse-Application-Id': APPID,
-        'X-Parse-Master-Key': masterKEY,
-      },
-      params: {
-        userId: userRes.id,
-      },
-    });
-    const login = await axiosRes.data;
-    // console.log("login ", login);
-    return { id: login.objectId, sessionToken: login.sessionToken };
+    // Existing accounts may continue only when the caller is already authenticated as that account.
+    if (!requestUser || requestUser.id !== userRes.id) {
+      throw new Parse.Error(
+        Parse.Error.OPERATION_FORBIDDEN,
+        'An authenticated session for this account is required.'
+      );
+    }
+    return { id: userRes.id, sessionToken: requestUser.getSessionToken() };
   } else {
     const user = new Parse.User();
     user.set('username', userDetails.email);
@@ -55,13 +47,21 @@ export default async function usersignup(request) {
     contactBookUser = await userQuery.first({ useMasterKey: true });
   }
   const isContactBookSignup = contactBookUser && (await isPendingContactBookUser(contactBookUser));
+  let isGoogleAuthenticated = false;
+  if (request.user) {
+    const authenticatedUserQuery = new Parse.Query(Parse.User);
+    const authenticatedUser = await authenticatedUserQuery.get(request.user.id, {
+      useMasterKey: true,
+    });
+    isGoogleAuthenticated = Boolean(authenticatedUser.get('authData')?.google);
+  }
   if (isContactBookSignup) {
     const verifiedAt = request.user?.get('contactBookSignupOtpVerifiedAt');
     if (
       !request.user ||
       request.user.id !== contactBookUser.id ||
-      !verifiedAt ||
-      Date.now() - new Date(verifiedAt).getTime() > 15 * 60 * 1000 ||
+      (!isGoogleAuthenticated &&
+        (!verifiedAt || Date.now() - new Date(verifiedAt).getTime() > 15 * 60 * 1000)) ||
       request.user.get('email') !== email
     ) {
       throw new Parse.Error(
@@ -72,10 +72,8 @@ export default async function usersignup(request) {
   }
 
   try {
-    const user = await saveUser(userDetails);
-    const extClass = userDetails.role.split('_')[0];
-
-    const extQuery = new Parse.Query(extClass + '_Users');
+    const user = await saveUser(userDetails, request.user);
+    const extQuery = new Parse.Query('contracts_Users');
     extQuery.equalTo('UserId', {
       __type: 'Pointer',
       className: '_User',
@@ -122,14 +120,14 @@ export default async function usersignup(request) {
       }
       const tenantRes = await partnerQuery.save(null, { useMasterKey: true });
       // console.log("tenantRes ", tenantRes);
-      const extCls = Parse.Object.extend(extClass + '_Users');
-      const newObj = new extCls();
+      const newObj = new Parse.Object('contracts_Users');
       newObj.set('UserId', {
         __type: 'Pointer',
         className: '_User',
         objectId: user.id,
       });
-      newObj.set('UserRole', userDetails.role);
+      // Signup cannot grant an administrator role from client-provided input.
+      newObj.set('UserRole', 'contracts_User');
       newObj.set('Email', userDetails?.email?.toLowerCase()?.replace(/\s/g, ''));
       newObj.set('Name', userDetails.name);
       if (userDetails?.phone) {

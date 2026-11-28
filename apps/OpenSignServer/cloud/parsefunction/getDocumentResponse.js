@@ -161,7 +161,7 @@ export function projectDocumentResponse(document, include = '') {
   }
 
   if (response.DeclineBy) {
-    response.DeclineBy = pickFields(response.DeclineBy, ['email']);
+    response.DeclineBy = pickFields(response.DeclineBy, ['email', 'Name']);
   }
 
   if (Array.isArray(response.Signers)) {
