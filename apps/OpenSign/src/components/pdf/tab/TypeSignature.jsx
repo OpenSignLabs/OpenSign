@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next";
 
 function TypeSignature(props) {
   const { t } = useTranslation();
+  const isWhitePen = props?.penColor === "white";
   return (
     <div>
       <div className="flex justify-between items-center tabWidth rounded-[4px]">
@@ -15,7 +16,7 @@ function TypeSignature(props) {
           maxLength={props?.currWidgetsDetails?.type === "initials" ? 3 : 30}
           style={{ fontFamily: props?.fontSelect, color: props?.penColor }}
           type="text"
-          className="bg-transparent ml-1 op-input op-input-bordered op-input-sm focus:outline-none hover:border-base-content w-full text-[20px]"
+          className={`${isWhitePen ? "white-pen-canvas" : "bg-transparent"} ml-1 op-input op-input-bordered op-input-sm focus:outline-none hover:border-base-content w-full text-[20px]`}
           placeholder={
             props?.currWidgetsDetails?.type === "initials"
               ? t("initial-type")
@@ -38,8 +39,11 @@ function TypeSignature(props) {
               style={{
                 cursor: "pointer",
                 fontFamily: font.value,
-                backgroundColor:
-                  props?.fontSelect === font.value && "rgb(206 225 247)"
+                backgroundColor: isWhitePen
+                  ? props?.fontSelect === font.value
+                    ? "#52525b"
+                    : "#3f3f46"
+                  : props?.fontSelect === font.value && "rgb(206 225 247)"
               }}
               onClick={() => {
                 props?.setFontSelect(font.value);
