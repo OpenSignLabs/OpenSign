@@ -98,7 +98,7 @@ const config = {
       announcementBar: {
         id: 'support_us',
         content:
-          'Help use spread the word - ⭐ OpenSign on <a target="_blank" rel="noopener" href="https://github.com/opensignlabs/opensign">GitHub</a>',
+          'Give OpenSign a star on <a target="_blank" rel="noopener" href="https://github.com/opensignlabs/opensign">GitHub</a>',
         backgroundColor: '#cae4fa',
         textColor: '#091E42',
         isCloseable: false,
