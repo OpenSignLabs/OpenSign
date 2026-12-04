@@ -54,28 +54,34 @@ async function addTeamAndOrg(extUser) {
   }
 }
 
-async function saveUser(userDetails) {
+async function saveUser(userDetails, requestUser) {
+  const email = userDetails.email?.toLowerCase()?.replace(/\s/g, '');
   const userQuery = new Parse.Query(Parse.User);
-  userQuery.equalTo('username', userDetails.email?.toLowerCase()?.replace(/\s/g, ''));
+  userQuery.equalTo('username', email);
   const userRes = await userQuery.first({ useMasterKey: true });
 
   if (userRes) {
-    // Never use the master key to impersonate an existing account during admin bootstrap.
-    throw new Parse.Error(Parse.Error.DUPLICATE_VALUE, 'An account already exists for this email.');
-  } else {
-    const user = new Parse.User();
-    user.set('username', userDetails.email?.toLowerCase()?.replace(/\s/g, ''));
-    user.set('password', userDetails.password);
-    user.set('email', userDetails.email?.toLowerCase()?.replace(/\s/g, ''));
-    if (userDetails?.phone) {
-      user.set('phone', userDetails.phone);
+    // The setup page creates the Parse user before requesting the admin profile.
+    if (requestUser?.id !== userRes.id) {
+      throw new Parse.Error(
+        Parse.Error.DUPLICATE_VALUE,
+        'An account already exists for this email.'
+      );
     }
-    user.set('name', userDetails.name);
-
-    const res = await user.signUp();
-    // console.log("res ", res);
-    return { id: res.id, sessionToken: res.getSessionToken() };
+    return { id: requestUser.id, sessionToken: requestUser.getSessionToken() };
   }
+
+  const user = new Parse.User();
+  user.set('username', email);
+  user.set('password', userDetails.password);
+  user.set('email', email);
+  if (userDetails?.phone) {
+    user.set('phone', userDetails.phone);
+  }
+  user.set('name', userDetails.name);
+
+  const res = await user.signUp();
+  return { id: res.id, sessionToken: res.getSessionToken() };
 }
 export default async function AddAdmin(request) {
   const userDetails = request.params.userDetails;
@@ -89,7 +95,7 @@ export default async function AddAdmin(request) {
       'Admin setup has already been completed.'
     );
   }
-  const user = await saveUser(userDetails);
+  const user = await saveUser(userDetails, request.user);
 
   try {
     const extQuery = new Parse.Query('contracts_Users');
