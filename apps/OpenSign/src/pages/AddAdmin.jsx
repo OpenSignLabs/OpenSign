@@ -91,82 +91,64 @@ const AddAdmin = () => {
     event.preventDefault();
     if (!emailRegex.test(email)) {
       alert(t("valid-email-alert"));
-    } else {
-      if (lengthValid && caseDigitValid && specialCharValid) {
-        clearStorage();
-        setState({ loading: true });
-        const userDetails = {
-          name: name,
-          email: email?.toLowerCase()?.replace(/\s/g, ""),
-          phone: phone,
-          company: company,
-          jobTitle: jobTitle
-        };
-        localStorage.setItem("userDetails", JSON.stringify(userDetails));
+      return;
+    }
+    if (!lengthValid || !caseDigitValid || !specialCharValid) return;
+
+    setState({ loading: true });
+    try {
+      await clearStorage();
+      const setupEmail = email.toLowerCase().replace(/\s/g, "");
+      const userDetails = { name, email: setupEmail, phone, company, jobTitle };
+      localStorage.setItem("userDetails", JSON.stringify(userDetails));
+
+      const user = new Parse.User();
+      user.set("name", name);
+      user.set("email", setupEmail);
+      user.set("password", password);
+      user.set("phone", phone);
+      user.set("username", setupEmail);
+
+      let setupUser;
+      try {
+        setupUser = await user.save();
+      } catch (error) {
+        if (error.code !== Parse.Error.USERNAME_TAKEN) throw error;
+        const existingProfile = await Parse.Cloud.run("getUserDetails", {
+          email: setupEmail
+        });
+        if (existingProfile) {
+          alert(t("already-exists-this-username"));
+          return;
+        }
+
+        // Resume setup if an earlier attempt created the account but no profile.
         try {
-          event.preventDefault();
-          const user = new Parse.User();
-          user.set("name", name);
-          user.set("email", email?.toLowerCase()?.replace(/\s/g, ""));
-          user.set("password", password);
-          user.set("phone", phone);
-          user.set("username", email?.toLowerCase()?.replace(/\s/g, ""));
-          const userRes = await user.save();
-          if (userRes) {
-            const params = {
-              userDetails: {
-                jobTitle: jobTitle,
-                company: company,
-                name: name,
-                email: email?.toLowerCase()?.replace(/\s/g, ""),
-                phone: phone,
-                role: "contracts_Admin",
-                timezone: usertimezone
-              }
-            };
-            try {
-              const usersignup = await Parse.Cloud.run("addadmin", params);
-              if (usersignup) {
-                if (isSubscribeNews) {
-                  subscribeNewsletter();
-                }
-                handleNavigation(userRes.getSessionToken());
-              }
-            } catch (err) {
-              alert(err.message);
-              setState({ loading: false });
-            }
-          }
-        } catch (error) {
-          console.log("err ", error);
-          if (error.code === 202) {
-            const params = { email: email };
-            const res = await Parse.Cloud.run("getUserDetails", params);
-            // console.log("Res ", res);
-            if (res) {
-              alert(t("already-exists-this-username"));
-              setState({ loading: false });
-            } else {
-              // console.log("state.email ", email);
-              try {
-                await Parse.User.requestPasswordReset(email).then(
-                  async function (res) {
-                    if (res.data === undefined) {
-                      alert(t("verification-code-sent"));
-                    }
-                  }
-                );
-              } catch (err) {
-                console.log(err);
-              }
-              setState({ loading: false });
-            }
-          } else {
-            alert(error.message);
-            setState({ loading: false });
-          }
+          setupUser = await Parse.User.logIn(setupEmail, password);
+        } catch (loginError) {
+          if (loginError.code !== Parse.Error.OBJECT_NOT_FOUND)
+            throw loginError;
+          await Parse.User.requestPasswordReset(setupEmail);
+          alert(t("verification-code-sent"));
+          return;
         }
       }
+
+      const sessionToken = setupUser.getSessionToken();
+      const result = await Parse.Cloud.run(
+        "addadmin",
+        { userDetails: { ...userDetails, timezone: usertimezone } },
+        { sessionToken }
+      );
+      if (!result?.sessionToken) {
+        throw new Error(result?.message || t("something-went-wrong-mssg"));
+      }
+      if (isSubscribeNews) subscribeNewsletter();
+      await handleNavigation(sessionToken);
+    } catch (error) {
+      alert(error.message);
+    } finally {
+      setState((prev) => ({ ...prev, loading: false }));
     }
   };
   const handleNavigation = async (sessionToken) => {
