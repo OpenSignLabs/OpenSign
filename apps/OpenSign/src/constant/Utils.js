@@ -41,7 +41,7 @@ export const getFontSizeForHeight = (height) => {
   );
   return fittingSizes[fittingSizes.length - 1] || fontsizeArr[0];
 };
-export const fontColorArr = ["red", "black", "blue", "yellow"];
+export const fontColorArr = ["red", "black", "blue", "yellow", "white"];
 export const isMobile = window.innerWidth < 767;
 export const isTab = 767 < window.innerWidth < 1023;
 export const isHighResolution = window.innerWidth > 1023;
@@ -2034,6 +2034,8 @@ const getWidgetsFontColor = (type) => {
       return rgb(0, 0, 1);
     case "yellow":
       return rgb(0.9, 1, 0);
+    case "white":
+      return rgb(1, 1, 1);
     default:
       return rgb(0, 0, 0);
   }

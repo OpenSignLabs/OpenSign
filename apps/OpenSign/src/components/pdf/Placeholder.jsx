@@ -1266,7 +1266,7 @@ function Placeholder(props) {
                         props.pos.options?.fontColor ||
                         "black"
                     }}
-                    className="w-5 h-[19px] ml-1"
+                    className="w-5 h-[19px] ml-1 border border-gray-300"
                   ></span>
                 </div>
               </div>

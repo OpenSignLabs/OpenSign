@@ -485,7 +485,8 @@
     "red": "빨간색",
     "blue": "파란색",
     "black": "검은색",
-    "yellow": "노란색"
+    "yellow": "노란색",
+    "white": "흰색"
   },
   "my-initials": "내 이니셜",
   "upload": "업로드",
