@@ -1,10 +1,14 @@
 import crypto from 'node:crypto';
 import { smtpenable } from '../../Utils.js';
 import { escapeHtml, renderEmailHeading, resolveBrandContext } from '../../utils/brandContext.js';
+import {
+  assertEmailOtpNotLocked,
+  recordEmailOtpFailure,
+  resetEmailOtpFailures,
+} from './emailOtp.js';
 
 const OTP_EXPIRY_MS = 10 * 60 * 1000;
 const RESEND_COOLDOWN_MS = 60 * 1000;
-const MAX_ATTEMPTS = 5;
 
 const hashOtp = (userId, otp) =>
   crypto
@@ -40,6 +44,8 @@ const sendOtp = async user => {
     );
   }
 
+  await assertEmailOtpNotLocked(email);
+
   const lastSentAt = user.get('contactBookSignupOtpSentAt');
   if (lastSentAt && Date.now() - new Date(lastSentAt).getTime() < RESEND_COOLDOWN_MS) {
     throw new Parse.Error(429, 'Please wait before requesting another verification code.');
@@ -62,8 +68,8 @@ const sendOtp = async user => {
 
   user.set('contactBookSignupOtpHash', hashOtp(user.id, String(code)));
   user.set('contactBookSignupOtpExpiresAt', new Date(Date.now() + OTP_EXPIRY_MS));
-  user.set('contactBookSignupOtpSentAt', new Date());
-  user.set('contactBookSignupOtpAttempts', 0);
+  user.set('contactBookSignupOtpSentAt', new Date(Date.now()));
+  user.unset('contactBookSignupOtpAttempts');
   await user.save(null, { useMasterKey: true });
 };
 
@@ -89,14 +95,20 @@ export const verifyContactBookSignupOtp = async request => {
   if (!(await getPendingContactBook(user))) {
     throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'OTP verification is not required.');
   }
+  const email = user.get('email');
+  if (!email) {
+    throw new Parse.Error(
+      Parse.Error.INVALID_EMAIL_ADDRESS,
+      'A verified email address is required.'
+    );
+  }
+  await assertEmailOtpNotLocked(email);
+
   if (!/^\d{4}$/.test(otp)) {
+    await recordEmailOtpFailure(email);
     throw new Parse.Error(Parse.Error.INVALID_ARGUMENT, 'Enter the four-digit verification code.');
   }
 
-  const attempts = user.get('contactBookSignupOtpAttempts') || 0;
-  if (attempts >= MAX_ATTEMPTS) {
-    throw new Parse.Error(429, 'Too many invalid attempts. Please request a new code.');
-  }
   const expiresAt = user.get('contactBookSignupOtpExpiresAt');
   const valid = expiresAt && new Date(expiresAt).getTime() > Date.now();
   const savedHash = user.get('contactBookSignupOtpHash') || '';
@@ -105,14 +117,14 @@ export const verifyContactBookSignupOtp = async request => {
     savedHash.length === expectedHash.length &&
     crypto.timingSafeEqual(Buffer.from(savedHash, 'utf8'), Buffer.from(expectedHash, 'utf8'));
   if (!valid || !matches) {
-    user.set('contactBookSignupOtpAttempts', attempts + 1);
-    await user.save(null, { useMasterKey: true });
+    await recordEmailOtpFailure(email);
     throw new Parse.Error(
       Parse.Error.INVALID_ARGUMENT,
       valid ? 'Invalid verification code.' : 'Verification code has expired.'
     );
   }
 
+  await resetEmailOtpFailures(email);
   user.set('contactBookSignupOtpVerifiedAt', new Date());
   user.unset('contactBookSignupOtpHash');
   user.unset('contactBookSignupOtpExpiresAt');

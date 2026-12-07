@@ -734,6 +734,7 @@ const DocumentsReport = (props) => {
   // `handleQuickSendClose` is trigger when bulk send component trigger close event
   const handleQuickSendClose = (status, count) => {
     setIsBulkSend({});
+    if (status === "cancel") return;
     if (status === "success") {
       showAlert("success", count + " " + t("document-sent-alert"));
     } else {

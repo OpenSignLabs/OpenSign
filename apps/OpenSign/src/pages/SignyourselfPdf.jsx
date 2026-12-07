@@ -26,6 +26,7 @@ import {
   fetchImageBase64,
   changeImageWH,
   handleSendOTP,
+  getEmailVerificationError,
   getContainerScale,
   getDefaultSignature,
   onClickZoomIn,
@@ -522,9 +523,12 @@ function SignYourSelf() {
   const handleResend = async (e) => {
     e.preventDefault();
     setOtpLoader(true);
-    await handleSendOTP(Parse.User.current().getEmail());
+    const sent = await handleSendOTP(Parse.User.current().getEmail());
     setOtpLoader(false);
-    alert(t("otp-sent-alert"));
+    if (sent) {
+      setOtp("");
+      alert(t("otp-sent-alert"));
+    }
   };
   //`handleVerifyEmail` function is used to verify email with otp
   const handleVerifyEmail = async (e) => {
@@ -546,15 +550,19 @@ function SignYourSelf() {
       setIsVerifyModal(false);
       // handleRecipientSign();
     } catch (error) {
-      alert(error.message);
+      alert(getEmailVerificationError(error, Parse.User.current()?.getEmail()));
     } finally {
       setOtpLoader(false);
     }
   };
   //`handleVerifyBtn` function is used to send otp on user mail
   const handleVerifyBtn = async () => {
-    setIsVerifyModal(true);
-    await handleSendOTP(Parse.User.current().getEmail());
+    setOtpLoader(true);
+    if (await handleSendOTP(Parse.User.current().getEmail())) {
+      setOtp("");
+      setIsVerifyModal(true);
+    }
+    setOtpLoader(false);
   };
   const handleEmailNotVerified = () => {
     setIsEmail(false);
@@ -1367,6 +1375,7 @@ function SignYourSelf() {
             )}
             {!isEmailVerified && (
               <VerifyEmail
+                email={Parse.User.current()?.getEmail()}
                 isVerifyModal={isVerifyModal}
                 setIsVerifyModal={setIsVerifyModal}
                 handleVerifyEmail={handleVerifyEmail}

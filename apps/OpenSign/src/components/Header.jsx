@@ -18,6 +18,7 @@ import { sessionStatus } from "../redux/reducers/userReducer";
 import InlineMarkdown from "./InlineMarkdown";
 import { resolveAnnouncementTranslation } from "../constant/announcement";
 
+
 const Header = ({ isConsole, setIsLoggingOut }) => {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();

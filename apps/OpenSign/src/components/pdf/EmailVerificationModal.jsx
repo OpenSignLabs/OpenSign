@@ -3,9 +3,15 @@ import Parse from "parse";
 import axios from "axios";
 import { useTranslation } from "react-i18next";
 import VerifyEmail from "./VerifyEmail";
-import { handleSendOTP } from "../../constant/Utils";
+import { getEmailVerificationError, handleSendOTP } from "../../constant/Utils";
 
-const EmailVerificationModal = ({ isOpen, onVerified, email, jwttoken }) => {
+const EmailVerificationModal = ({
+  isOpen,
+  onVerified,
+  onClose,
+  email,
+  jwttoken
+}) => {
   const { t } = useTranslation();
   const [isVerifyModal, setIsVerifyModal] = useState(false);
   const [otp, setOtp] = useState("");
@@ -15,16 +21,23 @@ const EmailVerificationModal = ({ isOpen, onVerified, email, jwttoken }) => {
   if (!isOpen) return null;
 
   const sendOtp = async () => {
-    setIsVerifyModal(true);
-    await handleSendOTP(verificationEmail);
+    setOtpLoader(true);
+    if (await handleSendOTP(verificationEmail)) {
+      setOtp("");
+      setIsVerifyModal(true);
+    }
+    setOtpLoader(false);
   };
 
   const resendOtp = async (event) => {
     event.preventDefault();
     setOtpLoader(true);
-    await handleSendOTP(verificationEmail);
+    const sent = await handleSendOTP(verificationEmail);
     setOtpLoader(false);
-    alert(t("otp-sent-alert"));
+    if (sent) {
+      setOtp("");
+      alert(t("otp-sent-alert"));
+    }
   };
 
   const verifyEmail = async (event) => {
@@ -56,7 +69,14 @@ const EmailVerificationModal = ({ isOpen, onVerified, email, jwttoken }) => {
         response?.message === "Email is verified." ||
         response?.message === "Email is already verified."
       ) {
-        Parse.User.current()?.set("emailVerified", true);
+        const currentUser = Parse.User.current();
+        if (
+          verificationEmail &&
+          currentUser?.getEmail()?.toLowerCase() ===
+            verificationEmail?.toLowerCase()
+        ) {
+          currentUser.set("emailVerified", true);
+        }
         setOtp("");
         onVerified();
         alert(
@@ -66,7 +86,7 @@ const EmailVerificationModal = ({ isOpen, onVerified, email, jwttoken }) => {
         );
       }
     } catch (error) {
-      alert(error.message);
+      alert(getEmailVerificationError(error, verificationEmail));
     } finally {
       setOtpLoader(false);
     }
@@ -74,11 +94,13 @@ const EmailVerificationModal = ({ isOpen, onVerified, email, jwttoken }) => {
 
   return (
     <VerifyEmail
+      email={verificationEmail}
       isVerifyModal={isVerifyModal}
       otp={otp}
       setOtp={setOtp}
       otpLoader={otpLoader}
       isStandalone
+      onClose={onClose}
       handleVerifyEmail={verifyEmail}
       handleResend={resendOtp}
       handleVerifyBtn={sendOtp}
