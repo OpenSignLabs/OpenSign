@@ -1,7 +1,8 @@
 import { useId, useState } from "react";
 import Parse from "parse";
 import { useTranslation } from "react-i18next";
-import { handleSendOTP } from "../../constant/Utils";
+import { getEmailVerificationError, handleSendOTP } from "../../constant/Utils";
+import useOtpLockout from "../../hook/useOtpLockout";
 
 function SendEmailVerification({ onVerified }) {
   const { t } = useTranslation();
@@ -12,6 +13,12 @@ function SendEmailVerification({ onVerified }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const email = Parse.User.current()?.getEmail();
+  const otpLocked = useOtpLockout(email);
+  const visibleError = otpLocked
+    ? t("otp-locked")
+    : error === t("otp-locked")
+      ? ""
+      : error;
 
   const sendOtp = async () => {
     setIsBusy(true);
@@ -24,7 +31,7 @@ function SendEmailVerification({ onVerified }) {
       setOtp("");
       setNotice(t("otp-sent-alert"));
     } catch (err) {
-      setError(err.message || t("something-went-wrong-mssg"));
+      setError(getEmailVerificationError(err, email));
     } finally {
       setIsBusy(false);
     }
@@ -44,9 +51,10 @@ function SendEmailVerification({ onVerified }) {
       ) {
         throw new Error(t("something-went-wrong-mssg"));
       }
+      Parse.User.current()?.set("emailVerified", true);
       onVerified();
     } catch (err) {
-      setError(err.message || t("something-went-wrong-mssg"));
+      setError(getEmailVerificationError(err, email));
     } finally {
       setIsBusy(false);
     }
@@ -54,9 +62,14 @@ function SendEmailVerification({ onVerified }) {
 
   return (
     <div aria-busy={isBusy}>
-      <p className="mb-2">{t("verify-email")}</p>
       <p className="mb-2 break-all">{email}</p>
-      {error && <p role="alert">{error}</p>}
+      {visibleError ? (
+        <p className="mb-2" role="alert">
+          {visibleError}
+        </p>
+      ) : (
+        <p className="mb-2">{t("verify-email")}</p>
+      )}
       {notice && <p role="status">{notice}</p>}
       {isOtpSent ? (
         <form onSubmit={verifyOtp}>
@@ -72,13 +85,13 @@ function SendEmailVerification({ onVerified }) {
             className="w-full op-input op-input-bordered op-input-sm text-xs mt-2"
             value={otp}
             onChange={(event) => setOtp(event.target.value)}
-            disabled={isBusy}
+            disabled={isBusy || otpLocked}
           />
           <div className="flex gap-2 mt-3">
             <button
               type="submit"
               className="op-btn op-btn-primary"
-              disabled={isBusy}
+              disabled={isBusy || otpLocked}
             >
               {t("verify")}
             </button>
@@ -86,7 +99,7 @@ function SendEmailVerification({ onVerified }) {
               type="button"
               className="op-btn op-btn-secondary"
               onClick={sendOtp}
-              disabled={isBusy}
+              disabled={isBusy || otpLocked}
             >
               {t("resend")}
             </button>
@@ -97,7 +110,7 @@ function SendEmailVerification({ onVerified }) {
           type="button"
           className="op-btn op-btn-primary mt-3"
           onClick={sendOtp}
-          disabled={isBusy}
+          disabled={isBusy || otpLocked}
         >
           {t("send-otp")}
         </button>

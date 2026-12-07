@@ -179,8 +179,13 @@ function RenderPdf(props) {
       : props.setSignerPos,
     nested: !usesFlatWidgetPositions,
     scale: props.scale || 1,
+    containerWH: props.containerWH,
+    pdfOriginalWH: props.pdfOriginalWH,
     clearActiveWidget: props.setCurrWidgetsDetails
   });
+  const areaSelection = widgetAreaSelection.selection;
+  const { selectAfterPositionUpdate } = widgetAreaSelection;
+  const canMoveSelection = areaSelection?.widgets.length > 1;
   const widgetPositions = props.isSignYourself
     ? props.xyPosition
     : props.signerPos;
@@ -359,6 +364,7 @@ function RenderPdf(props) {
             );
         const pastedWidgets = [];
         const pastedWidgetsBySigner = new Map();
+        const pastedSelection = [];
         clipboard.widgets.forEach(({ widget, signerId }) => {
           const sourceSigner = (widgetPositions || []).find(
             (item) => String(item?.Id) === String(signerId)
@@ -388,6 +394,11 @@ function RenderPdf(props) {
           };
           copyPrefillImage(widget, pastedWidget.key);
           pastedWidgets.push(pastedWidget);
+          pastedSelection.push({
+            key: pastedWidget.key,
+            pageNumber: targetPageNumber,
+            signerId: usesFlatWidgetPositions ? undefined : destinationSigner.Id
+          });
           if (!usesFlatWidgetPositions) {
             const signerWidgets =
               pastedWidgetsBySigner.get(String(destinationSigner.Id)) || [];
@@ -399,6 +410,7 @@ function RenderPdf(props) {
           }
         });
         if (!pastedWidgets.length) return;
+        const hasGroupSelection = selectAfterPositionUpdate(pastedSelection);
 
         if (usesFlatWidgetPositions) {
           const targetPage = (widgetPositions || []).find(
@@ -443,10 +455,14 @@ function RenderPdf(props) {
             })
           );
         }
-        props.setCurrWidgetsDetails?.({
-          ...pastedWidgets[pastedWidgets.length - 1],
-          pageNumber: targetPageNumber
-        });
+        props.setCurrWidgetsDetails?.(
+          hasGroupSelection
+            ? {}
+            : {
+                ...pastedWidgets[pastedWidgets.length - 1],
+                pageNumber: targetPageNumber
+              }
+        );
         pasteTargetRef.current = null;
         return;
       }
@@ -590,6 +606,7 @@ function RenderPdf(props) {
     props.uniqueId,
     props.xyPosition,
     copySelectedWidgets,
+    selectAfterPositionUpdate,
     widgetAreaSelection.selection,
     copyPrefillImage
   ]);
@@ -1577,28 +1594,35 @@ function RenderPdf(props) {
               ref={widgetAreaSelection.overlayRef}
               data-widget-selection-area
               style={{
-                display: "none",
+                display: areaSelection ? "block" : "none",
                 position: "absolute",
                 border: "1px solid #9ca3af",
                 backgroundColor: "rgba(156, 163, 175, 0.2)",
-                pointerEvents: "none",
+                left: areaSelection?.left,
+                top: areaSelection?.top,
+                width: areaSelection?.width,
+                height: areaSelection?.height,
+                cursor: canMoveSelection ? "move" : undefined,
+                pointerEvents: canMoveSelection ? "auto" : "none",
+                translate: "var(--widget-selection-translate, none)",
                 zIndex: 9999
               }}
             />
-            {widgetAreaSelection.selection && (
+            {areaSelection && (
               <div
                 className="flex gap-1"
                 style={{
                   position: "absolute",
-                  left: widgetAreaSelection.selection.left,
-                  top: Math.max(0, widgetAreaSelection.selection.top - 28),
+                  left: Math.max(0, areaSelection.left),
+                  top: Math.max(0, areaSelection.top - 28),
+                  translate: "var(--widget-selection-translate, none)",
                   zIndex: 10000
                 }}
               >
                 <button
                   type="button"
                   data-widget-selection-delete
-                  aria-label={`${t("delete")} (${widgetAreaSelection.selection.widgets.length})`}
+                  aria-label={`${t("delete")} (${areaSelection.widgets.length})`}
                   className="op-btn op-btn-xs op-btn-error"
                   onPointerDown={(event) => event.stopPropagation()}
                   onMouseDown={(event) => event.stopPropagation()}
@@ -1611,15 +1635,15 @@ function RenderPdf(props) {
                     className="fa-light fa-trash-can text-xm"
                     aria-hidden="true"
                   />
-                  ({widgetAreaSelection.selection.widgets.length})
+                  ({areaSelection.widgets.length})
                 </button>
-                {widgetAreaSelection.selection.widgets.length > 1 && (
+                {canMoveSelection && (
                   <button
                     type="button"
                     data-widget-selection-copy
                     aria-label={`${t(
                       isSelectionCopied ? "copied" : "copy"
-                    )} (${widgetAreaSelection.selection.widgets.length})`}
+                    )} (${areaSelection.widgets.length})`}
                     className="op-btn op-btn-xs op-btn-info"
                     onPointerDown={(event) => event.stopPropagation()}
                     onClick={copySelectedWidgets}
@@ -1630,7 +1654,7 @@ function RenderPdf(props) {
                         <i className="fa-solid fa-check absolute -right-1 -bottom-1 rounded-full bg-white px-[2px] py-[1px] text-[8px] text-[#2f6aa6]" />
                       )}
                     </span>
-                    ({widgetAreaSelection.selection.widgets.length})
+                    ({areaSelection.widgets.length})
                   </button>
                 )}
               </div>

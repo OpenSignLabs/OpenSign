@@ -15,8 +15,10 @@ import axios from "axios";
 import Tooltip from "../primitives/Tooltip";
 import {
   getSecureUrl,
-  handleSendOTP
+  handleSendOTP,
+  getEmailVerificationError
 } from "../constant/Utils";
+import useOtpLockout from "../hook/useOtpLockout";
 import ModalUi from "../primitives/ModalUi";
 import Loader from "../primitives/Loader";
 import { useTranslation } from "react-i18next";
@@ -47,6 +49,8 @@ function UserProfile() {
   );
   const [isVerifyModal, setIsVerifyModal] = useState(false);
   const [otp, setOtp] = useState("");
+  const otpEmail = Parse.User.current()?.getEmail();
+  const otpLocked = useOtpLockout(otpEmail);
   const [otpLoader, setOtpLoader] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
   const [isdeleteModal, setIsdeleteModal] = useState(false);
@@ -218,8 +222,12 @@ function UserProfile() {
 
   //`handleVerifyBtn` function is used to send otp on user mail
   const handleVerifyBtn = async () => {
-    setIsVerifyModal(true);
-    await handleSendOTP(Parse.User.current().getEmail());
+    setOtpLoader(true);
+    if (await handleSendOTP(Parse.User.current().getEmail())) {
+      setOtp("");
+      setIsVerifyModal(true);
+    }
+    setOtpLoader(false);
   };
   const handleCloseVerifyModal = async () => {
     setIsVerifyModal(false);
@@ -243,7 +251,7 @@ function UserProfile() {
       setOtp("");
       setIsVerifyModal(false);
     } catch (error) {
-      alert(error.message);
+      alert(getEmailVerificationError(error, otpEmail));
     } finally {
       setOtpLoader(false);
     }
@@ -252,9 +260,12 @@ function UserProfile() {
   const handleResend = async (e) => {
     e.preventDefault();
     setOtpLoader(true);
-    await handleSendOTP(Parse.User.current().getEmail());
+    const sent = await handleSendOTP(Parse.User.current().getEmail());
     setOtpLoader(false);
-    alert(t("otp-sent-alert"));
+    if (sent) {
+      setOtp("");
+      alert(t("otp-sent-alert"));
+    }
   };
 
   const handleCancel = () => {
@@ -507,6 +518,7 @@ function UserProfile() {
                           <button
                             type="button"
                             onClick={() => handleVerifyBtn()}
+                            disabled={otpLocked}
                             className="op-link op-link-accent os-profile-verify-button"
                           >
                             {t("verify")}
@@ -606,6 +618,7 @@ function UserProfile() {
               ) : (
                 <form onSubmit={(e) => handleVerifyEmail(e)}>
                   <div className="px-6 py-3 text-base-content">
+                    {otpLocked && <p role="alert">{t("otp-locked")}</p>}
                     <label className="mb-2">{t("enter-otp")}</label>
                     <input
                       onInvalid={(e) =>
@@ -619,15 +632,22 @@ function UserProfile() {
                       placeholder={t("otp-placeholder")}
                       value={otp}
                       onChange={(e) => setOtp(e.target.value)}
+                      disabled={otpLocked}
                     />
                   </div>
                   <div className="px-6 mb-3">
-                    <button type="submit" className="op-btn op-btn-primary">
+                    <button
+                      type="submit"
+                      className="op-btn op-btn-primary"
+                      disabled={otpLocked}
+                    >
                       {t("verify")}
                     </button>
                     <button
                       className="op-btn op-btn-secondary ml-2"
+                      type="button"
                       onClick={(e) => handleResend(e)}
+                      disabled={otpLocked}
                     >
                       {t("resend")}
                     </button>

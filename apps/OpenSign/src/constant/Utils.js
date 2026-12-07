@@ -1,5 +1,6 @@
 import axios from "axios";
 import { getErrorMessage, isCreditQuotaError } from "../utils/creditErrors";
+import { recordOtpLockout } from "../hook/useOtpLockout";
 import moment from "moment";
 import {
   PDFDocument,
@@ -2986,6 +2987,14 @@ export const convertPdfArrayBuffer = async (url) => {
     return "Error";
   }
 };
+export const getEmailVerificationError = (error, email) => {
+  const otpError = error.response?.data || error;
+  if (recordOtpLockout(email, otpError)) return i18n.t("otp-locked");
+  return otpError.code === 1010
+    ? i18n.t("otp-expired")
+    : getErrorMessage(error) || i18n.t("something-went-wrong-mssg");
+};
+
 //`handleSendOTP` function is used to send otp on user's email using `SendOTPMailV1` cloud function
 export const handleSendOTP = async (email, { throwOnError = false } = {}) => {
   try {
@@ -3001,9 +3010,11 @@ export const handleSendOTP = async (email, { throwOnError = false } = {}) => {
     if (response.data?.result !== "Otp send") {
       throw new Error(i18n.t("something-went-wrong-mssg"));
     }
+    return true;
   } catch (error) {
     if (throwOnError) throw error;
-    alert(error.message);
+    alert(getEmailVerificationError(error, email));
+    return false;
   }
 };
 export const fetchUrl = async (url, fileName) => {

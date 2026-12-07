@@ -766,6 +766,7 @@ const TemplatesReport = (props) => {
   // `handleQuickSendClose` is trigger when bulk send component trigger close event
   const handleQuickSendClose = (status, count) => {
     setIsBulkSend({});
+    if (status === "cancel") return;
     if (status === "success") {
       showAlert("success", count + " " + t("document-sent-alert"));
     } else {
@@ -1868,6 +1869,11 @@ const TemplatesReport = (props) => {
         <EmailVerificationModal
           isOpen={isEmailVerificationOpen}
           onVerified={handleEmailVerified}
+          onClose={() => {
+            setIsEmailVerificationOpen(false);
+            setPendingBulkSend(null);
+            setPendingResend(null);
+          }}
         />
         <ModalUi
           title={t(`report-heading.${objInfoModal.title}`)}

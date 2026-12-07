@@ -86,6 +86,16 @@ Parse.Cloud.afterFind('contracts_Template', TemplateAfterFind);
 Parse.Cloud.afterFind('contracts_Signature', SignatureAfterFind);
 Parse.Cloud.afterFind('partners_Tenant', TenantAterFind);
 
+// Legacy OTPs remain readable by the verification functions until they expire.
+const requireMasterForLegacyOtp = request => {
+  if (!request.master) {
+    throw new Parse.Error(Parse.Error.OPERATION_FORBIDDEN, 'OTP records are private.');
+  }
+};
+Parse.Cloud.beforeFind('defaultdata_Otp', requireMasterForLegacyOtp);
+Parse.Cloud.beforeSave('defaultdata_Otp', requireMasterForLegacyOtp);
+Parse.Cloud.beforeDelete('defaultdata_Otp', requireMasterForLegacyOtp);
+
 // This define function creates a custom Cloud Function that can be called from the client-side, enabling custom business logic on the server.
 Parse.Cloud.define('signPdf', PDF);
 Parse.Cloud.define('sendmailv3', sendmailv3);

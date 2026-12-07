@@ -6,8 +6,10 @@ import {
 } from "../constant/const";
 import {
   contractUsers,
+  getEmailVerificationError,
   saveLanguageInLocal
 } from "../constant/Utils";
+import useOtpLockout from "../hook/useOtpLockout";
 import logo from "../assets/images/logo.png";
 import { appInfo } from "../constant/appinfo";
 import Parse from "parse";
@@ -25,6 +27,8 @@ function GuestLogin() {
     userMail?.toLowerCase()?.replace(/\s/g, "")
   );
   const [OTP, setOTP] = useState("");
+  const otpEmail = email?.toLowerCase().replace(/\s/g, "");
+  const otpLocked = useOtpLockout(otpEmail);
   const [EnterOTP, setEnterOtp] = useState(false);
   const [loading, setLoading] = useState(false);
   const [isLoading, setIsLoading] = useState({
@@ -131,20 +135,22 @@ function GuestLogin() {
 
   //send email OTP function
   const SendOtp = async () => {
+    if (otpLocked) return;
     setLoading(true);
-    setEmail(email?.toLowerCase()?.replace(/\s/g, ""));
+    setEmail(otpEmail);
     try {
       const params = {
-        email: email?.toLowerCase()?.replace(/\s/g, "")?.toString(),
+        email: otpEmail,
         docId: documentId,
       };
       const Otp = await Parse.Cloud.run("SendOTPMailV1", params);
       if (Otp) {
         setLoading(false);
+        setOTP("");
         setEnterOtp(true);
       }
     } catch (error) {
-      alert(t("something-went-wrong-mssg"));
+      alert(getEmailVerificationError(error, otpEmail));
       setLoading(false);
     }
   };
@@ -157,6 +163,7 @@ function GuestLogin() {
   //verify OTP send on via email
   const VerifyOTP = async (e) => {
     e.preventDefault();
+    if (otpLocked) return;
     const serverUrl =
       localStorage.getItem("baseUrl") && localStorage.getItem("baseUrl");
     const parseId =
@@ -170,7 +177,7 @@ function GuestLogin() {
           "X-Parse-Application-Id": parseId
         };
         let body = {
-          email: email?.toLowerCase()?.replace(/\s/g, ""),
+          email: otpEmail,
           otp: OTP
         };
         let user = await axios.post(url, body, { headers: headers });
@@ -210,6 +217,7 @@ function GuestLogin() {
         }
       } catch (error) {
         console.log("err ", error);
+        alert(getEmailVerificationError(error, otpEmail));
         setLoading(false);
       }
     } else {
@@ -258,6 +266,7 @@ function GuestLogin() {
     }
   };
 
+  let isVerificationButtonDisabled = loading || otpLocked;
   return (
     <div>
 
@@ -275,6 +284,7 @@ function GuestLogin() {
           ) : (
             <form onSubmit={(e) => VerifyOTP(e)}>
               <div className="px-6 py-3 text-base-content">
+                {otpLocked && <p role="alert">{t("otp-locked")}</p>}
                 <label className="mb-2">{t("enter-otp")}</label>
                 <input
                   onInvalid={(e) =>
@@ -288,15 +298,22 @@ function GuestLogin() {
                   placeholder={t("otp-placeholder")}
                   value={OTP}
                   onChange={(e) => setOTP(e.target.value)}
+                  disabled={otpLocked}
                 />
               </div>
               <div className="px-6 mb-3">
-                <button type="submit" className="op-btn op-btn-primary">
+                <button
+                  type="submit"
+                  className="op-btn op-btn-primary"
+                  disabled={otpLocked}
+                >
                   {t("verify")}
                 </button>
                 <button
                   className="op-btn op-btn-secondary ml-2"
+                  type="button"
                   onClick={(e) => handleSendOTPBtn(e)}
+                  disabled={otpLocked}
                 >
                   {t("resend")}
                 </button>
@@ -336,13 +353,16 @@ function GuestLogin() {
                   />
                 </div>
                 <div className="mt-3">
+                  {otpLocked && !EnterOTP && (
+                    <p role="alert">{t("otp-locked")}</p>
+                  )}
                   <button
                     className="op-btn op-btn-primary flex items-center"
                     onClick={(e) => {
                       e.preventDefault();
                         SendOtp();
                     }}
-                    disabled={loading}
+                    disabled={isVerificationButtonDisabled}
                   >
                         <i className="fa-light fa-message-sms mr-2"></i>
                         {loading ? t("loading") : t("get-verification-code")}
