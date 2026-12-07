@@ -19,6 +19,7 @@ import {
 import Loader from "../primitives/Loader";
 import { useTranslation } from "react-i18next";
 import SelectLanguage from "../components/pdf/SelectLanguage";
+import useOtpLockout, { recordOtpLockout } from "../hook/useOtpLockout";
 
 function Login() {
   const appName =
@@ -39,6 +40,7 @@ function Login() {
     contactBookOtpError: "",
     contactBookOtpVerified: false,
   });
+  const contactBookOtpLocked = useOtpLockout(state.email);
   const [userDetails, setUserDetails] = useState({
     Company: "",
     Destination: ""
@@ -146,7 +148,10 @@ function Login() {
       }
     } catch (error) {
       console.error("Error while logging in user", error);
-      if (error?.code === 1001) {
+      setState((prev) => ({ ...prev, loading: false }));
+      if (recordOtpLockout(state.email, error)) {
+        showToast("danger", t("otp-locked"));
+      } else if (error?.code === 1001) {
         showToast("danger", t("action-prohibited"));
       } else {
         showToast("danger", t("invalid-username-password-region"));
@@ -172,11 +177,16 @@ function Login() {
         contactBookOtpError: ""
       }));
     } catch (error) {
+      const isOtpLocked = recordOtpLockout(state.email, error);
       setState((prev) => ({
         ...prev,
-        contactBookOtpError: error.message || t("verification-code-invalid")
+        contactBookOtpError: isOtpLocked
+          ? ""
+          : error.message || t("verification-code-invalid")
       }));
-      showToast("danger", error.message || t("verification-code-invalid"));
+      if (!isOtpLocked) {
+        showToast("danger", error.message || t("verification-code-invalid"));
+      }
     } finally {
       setThirdpartyLoader(false);
     }
@@ -188,7 +198,14 @@ function Login() {
       await Parse.Cloud.run("sendcontactbookotp");
       showToast("success", t("guest-email-alert"));
     } catch (error) {
-      showToast("danger", error.message || t("something-went-wrong-mssg"));
+      const isOtpLocked = recordOtpLockout(state.email, error);
+      setState((prev) => ({
+        ...prev,
+        contactBookOtpError: isOtpLocked ? "" : error.message || ""
+      }));
+      if (!isOtpLocked) {
+        showToast("danger", error.message || t("something-went-wrong-mssg"));
+      }
     } finally {
       setThirdpartyLoader(false);
     }
@@ -639,7 +656,7 @@ function Login() {
                             <button
                               type="submit"
                               className="op-btn op-btn-primary"
-                              disabled={state.loading}
+                              disabled={state.loading || contactBookOtpLocked}
                             >
                               {state.loading ? t("loading") : t("login")}
                             </button>
@@ -671,6 +688,11 @@ function Login() {
               {!state.contactBookOtpVerified ? (
                 <>
                   <p className="mb-3 text-sm">{t("guest-email-alert")}</p>
+                  {contactBookOtpLocked && (
+                    <p className="mb-3 text-sm text-error" role="alert">
+                      {t("otp-locked")}
+                    </p>
+                  )}
                   <label
                     htmlFor="ContactBookOtp"
                     className="block text-xs font-semibold"
@@ -684,6 +706,7 @@ function Login() {
                     className="op-input op-input-bordered op-input-sm w-full text-xs"
                     id="ContactBookOtp"
                     value={state.contactBookOtp}
+                    disabled={contactBookOtpLocked || state.thirdpartyLoader}
                     onChange={(e) =>
                       setState((prev) => ({
                         ...prev,
@@ -699,6 +722,7 @@ function Login() {
                       type="button"
                       className="op-btn op-btn-primary"
                       onClick={verifyContactBookOtp}
+                      disabled={contactBookOtpLocked || state.thirdpartyLoader}
                     >
                       {t("verify")}
                     </button>
@@ -706,6 +730,7 @@ function Login() {
                       type="button"
                       className="op-btn op-btn-ghost text-base-content"
                       onClick={resendContactBookOtp}
+                      disabled={contactBookOtpLocked || state.thirdpartyLoader}
                     >
                       {t("resend-otp")}
                     </button>

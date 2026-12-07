@@ -672,6 +672,9 @@ function Placeholder(props) {
     props?.isNeedSign,
     props?.uniqueId
   );
+  const selectionTranslate = props.isAreaSelected
+    ? "var(--widget-selection-translate, none)"
+    : undefined;
 
   const handleDragging = () => {
     //condition for request signing flow
@@ -770,6 +773,7 @@ function Placeholder(props) {
           readOnly
           data-widget-key={props.pos.key}
           data-widget-signer-id={props.data?.Id}
+          data-widget-area-selected={props.isAreaSelected || undefined}
           onClick={(e) => {
             // Prevent the click from bubbling up to the Document onClick handler
             // which would immediately clear currWidgetsDetails and make the
@@ -789,6 +793,7 @@ function Placeholder(props) {
             position: "absolute",
             left: xPos(props.pos),
             top: yPos(props.pos),
+            translate: selectionTranslate,
             ...(props.pos?.Width ? { width: props.pos?.Width - 5 } : {}),
             ...(props.pos?.Height ? { height: props.pos?.Height } : {}),
             fontSize: fontSize,
@@ -814,6 +819,7 @@ function Placeholder(props) {
           id={props.pos.key}
           data-widget-key={props.pos.key}
           data-widget-signer-id={props.data?.Id}
+          data-widget-area-selected={props.isAreaSelected || undefined}
           scale={props.scale}
           data-tut={props.pos.key === props.unSignedWidgetId ? "IsSigned" : ""}
           key={props.pos.key}
@@ -858,6 +864,7 @@ function Placeholder(props) {
           style={{
             border: "1.5px solid #007bff",
             outline: props.isAreaSelected ? "2px solid #6b7280" : undefined,
+            translate: selectionTranslate,
             borderRadius: "2px",
             cursor: getCursor(),
             zIndex:
