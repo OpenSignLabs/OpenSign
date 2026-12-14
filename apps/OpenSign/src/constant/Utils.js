@@ -930,7 +930,8 @@ export const signPdfFun = async (
   signerObjectId,
   objectId,
   widgets,
-  activity
+  activity,
+  notifyNextSigner = false
 ) => {
   let isCustomCompletionMail = false;
   try {
@@ -986,7 +987,8 @@ export const signPdfFun = async (
       userId: signerObjectId,
       isCustomCompletionMail: isCustomCompletionMail,
       signature: suffixbase64, //qes: will be empty string for QES
-      activity: activity || "Signed"
+      activity: activity || "Signed",
+      notifyNextSigner
     };
     const resSignPdf = await Parse.Cloud.run("signPdf", params);
     if (resSignPdf) {
@@ -3794,14 +3796,31 @@ export const handleHeighlightWidget = (
   return updateZindex;
 };
 /**
- * FlattenPdf renders field values as static content and removes the interactive
- * form layer. Signatures are stripped entirely. Non-widget annotations (links,
- * comments, stamps) are preserved.
+ * Flatten standard AcroForm values into page content. XFA forms remain intact
+ * because pdf-lib cannot safely flatten them without losing visible values.
  * @param {string | Uint8Array | ArrayBuffer} pdfFile - pdf file.
  * @returns {Promise<Uint8Array>} flatPdf - PDF file in Uint8Array
  */
 export const flattenPdf = async (pdfFile) => {
   const pdfDoc = await PDFDocument.load(pdfFile, { ignoreEncryption: true });
+
+  try {
+    const acroFormEntry = pdfDoc.catalog.get(PDFName.of("AcroForm"));
+    const acroForm = acroFormEntry
+      ? pdfDoc.context.lookupMaybe
+        ? pdfDoc.context.lookupMaybe(acroFormEntry, PDFDict)
+        : pdfDoc.context.lookup(acroFormEntry, PDFDict)
+      : undefined;
+
+    // Keep XFA data intact because pdf-lib cannot flatten it without losing the
+    // values rendered by PDF viewers.
+    if (acroForm?.get(PDFName.of("XFA"))) {
+      return await pdfDoc.save({ useObjectStreams: false });
+    }
+  } catch {
+    // Preserve a form if its AcroForm dictionary cannot be read safely.
+    return await pdfDoc.save({ useObjectStreams: false });
+  }
 
   let form;
   try {
@@ -3811,13 +3830,41 @@ export const flattenPdf = async (pdfFile) => {
     return await pdfDoc.save({ useObjectStreams: false });
   }
 
+  let fields;
+  try {
+    fields = form.getFields();
+  } catch {
+    return await pdfDoc.save({ useObjectStreams: false });
+  }
+
+  // Signature fields are stripped, while other fields are flattened using
+  // their existing appearance streams so PDF viewer-rendered values survive.
+  for (const field of fields) {
+    if (field.constructor.name === "PDFSignature") {
+      try {
+        form.removeField(field);
+      } catch {
+        // The widget cleanup below still removes signature annotations.
+      }
+    }
+  }
+
+  fields = form.getFields();
+  if (fields.length > 0) {
+    try {
+      form.flatten();
+      _removeWidgetAnnotations(pdfDoc);
+      return await pdfDoc.save({ useObjectStreams: false });
+    } catch {
+      // Preserve the form and its appearance streams if flattening fails.
+      return await pdfDoc.save({ useObjectStreams: false });
+    }
+  }
+
   const pages = pdfDoc.getPages();
 
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
-  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
   const zapf = await pdfDoc.embedFont(StandardFonts.ZapfDingbats);
-
-  const fields = form.getFields();
 
   for (const field of fields) {
     const type = field.constructor.name;
@@ -4680,10 +4727,13 @@ export const sendEmailToSigners = async (
   for (let i = 0; i < signerMail.length; i++) {
     try {
       let url = `${localStorage.getItem("baseUrl")}functions/sendmailv3`;
+      const authHeader = {
+        "X-Parse-Session-Token": localStorage.getItem("accesstoken")
+      };
       const headers = {
         "Content-Type": "application/json",
         "X-Parse-Application-Id": localStorage.getItem("parseAppId"),
-        sessionToken: localStorage.getItem("accesstoken")
+        ...authHeader
       };
       const objectId = signerMail[i].objectId;
       const hostUrl = window.location.origin;
@@ -4772,6 +4822,7 @@ export const sendEmailToSigners = async (
       const defaultTemplate = mailTemplate(mailparam);
       let params = {
         extUserId: owner?.objectId,
+        documentId: pdfDetails?.[0]?.objectId,
         recipient: signerMail[i].Email,
         subject: replaceVar?.subject
           ? replaceVar?.subject
@@ -4788,7 +4839,8 @@ export const sendEmailToSigners = async (
   }
   if (sendMail?.data?.result?.status === "success") {
     const sessiontoken = localStorage.getItem("accesstoken");
-    if (pdfDetails[0]?.objectId && sessiontoken) {
+    let hasAuthToken = Boolean(sessiontoken);
+    if (pdfDetails[0]?.objectId && hasAuthToken) {
       try {
         let data;
         if (customizeMail && isCustomize) {

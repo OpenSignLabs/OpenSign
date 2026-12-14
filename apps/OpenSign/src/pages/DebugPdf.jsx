@@ -51,6 +51,7 @@ const DebugPdf = () => {
   const [annotations, setAnnotations] = useState([]);
   const [newAnnotation, setNewAnnotation] = useState([]);
   const [copied, setCopied] = useState(false);
+  const [copyFailed, setCopyFailed] = useState(false);
 
   useEffect(() => {
     if (pdf && pdf.name) {
@@ -188,8 +189,42 @@ const DebugPdf = () => {
     }));
   };
 
-  const copytoclipboard = (text) => {
-    navigator.clipboard.writeText(text);
+  const copytoclipboard = async (text) => {
+    setCopyFailed(false);
+
+    if (!text) {
+      setCopyFailed(true);
+      return;
+    }
+
+    let didCopy = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      didCopy = true;
+    } catch {
+      // Clipboard API can reject large strings or calls without permission.
+      let textArea;
+      try {
+        textArea = document.createElement("textarea");
+        textArea.value = text;
+        textArea.setAttribute("readonly", "");
+        textArea.style.position = "fixed";
+        textArea.style.left = "-9999px";
+        document.body.appendChild(textArea);
+        textArea.select();
+        didCopy = document.execCommand("copy");
+      } catch {
+        didCopy = false;
+      } finally {
+        textArea?.remove();
+      }
+    }
+
+    if (!didCopy) {
+      setCopyFailed(true);
+      return;
+    }
+
     setCopied(true);
     setTimeout(() => {
       setCopied(false);
@@ -198,15 +233,32 @@ const DebugPdf = () => {
   const handleFileChange = (files) => {
     const file = files[0];
     setPdf(file);
+    setCopyFailed(false);
+    setPdfDetails((prevData) => ({ ...prevData, base64: "" }));
 
-    if (file && file.type === "application/pdf") {
+    const isPdf =
+      file?.type === "application/pdf" ||
+      file?.name?.toLowerCase().endsWith(".pdf");
+    if (file && isPdf) {
       const reader = new FileReader();
 
-      reader.onloadend = () => {
-        const base64String = reader.result.split(",")[1];
+      reader.onload = () => {
+        if (typeof reader.result !== "string") {
+          setCopyFailed(true);
+          return;
+        }
+
+        const separatorIndex = reader.result.indexOf(",");
+        if (separatorIndex === -1) {
+          setCopyFailed(true);
+          return;
+        }
+
+        const base64String = reader.result.slice(separatorIndex + 1);
         setPdfDetails((prevdata) => ({ ...prevdata, base64: base64String }));
       };
 
+      reader.onerror = () => setCopyFailed(true);
       reader.readAsDataURL(file);
     }
   };
@@ -217,6 +269,11 @@ const DebugPdf = () => {
   return (
     <div>
       {copied && <Alert type="success">{t("copied")}</Alert>}
+      {copyFailed && (
+        <Alert type="danger">
+          Unable to copy Base64. Check clipboard permissions and try again.
+        </Alert>
+      )}
       {width < 800 ? (
         <HandleError handleError={"Debug PDF only availble for PC"} />
       ) : (
@@ -269,12 +326,15 @@ const DebugPdf = () => {
                 </div>
                 <div className="text-[14px] py-[5px] px-[12px]">
                   Base64 : {pdfDetails?.base64.slice(0, 10)}...
-                  <span
+                  <button
+                    type="button"
                     className="op-btn op-btn-outline op-btn-primary op-btn-xs rounded-md w-[25px] h-[25px] text-[12px] m-[2px] "
+                    disabled={!pdfDetails?.base64}
                     onClick={() => copytoclipboard(pdfDetails?.base64)}
+                    aria-label="Copy PDF Base64"
                   >
                     <i className="fa-light fa-copy"></i>
-                  </span>
+                  </button>
                 </div>
                 <div className="text-[18px] font-medium py-[10px] px-[12px] border-b-[1px] border-[gray]">
                   Last click
