@@ -15,6 +15,7 @@ import {
   resolveBrandContext,
   resolveDeploymentBrand,
 } from '../../../utils/brandContext.js';
+import sendNextInOrderMail from '../sendNextInOrderMail.js';
 import GenerateCertificate from './GenerateCertificate.js';
 import { pdflibAddPlaceholder } from '@signpdf/placeholder-pdf-lib';
 import { Placeholder } from './Placeholder.js';
@@ -398,7 +399,9 @@ async function PDF(req) {
     let publicUrl = req.headers.public_url;
     // below bode is used to get info of docId
     const docQuery = new Parse.Query('contracts_Document');
-    docQuery.include('ExtUserPtr,Signers,ExtUserPtr.TenantId,Bcc,Cc,CreatedBy');
+    docQuery.include(
+      'ExtUserPtr,Signers,ExtUserPtr.TenantId,Bcc,Cc,CreatedBy,Placeholders,Placeholders.signerPtr'
+    );
     docQuery.equalTo('objectId', docId);
     docQuery.notEqualTo('IsDeclined', true);
     docQuery.notEqualTo('IsArchive', true);
@@ -540,6 +543,27 @@ async function PDF(req) {
           auditActivity
         );
         sendNotifyMail(_resDoc, signUser, mailProvider, publicUrl);
+        if (
+          req.params.notifyNextSigner === true &&
+          updatedDoc?.message === 'success' &&
+          updatedDoc?.isCompleted === false &&
+          _resDoc?.SendinOrder === true
+        ) {
+          try {
+            const docForNextSigner = {
+              ..._resDoc,
+              AuditTrail: updatedDoc.AuditTrail,
+              SignedUrl: data.imageUrl,
+            };
+            await sendNextInOrderMail({
+              doc: docForNextSigner,
+              signedContactId: signUser.objectId,
+              publicUrl,
+            });
+          } catch (err) {
+            console.log('signPdf: sendNextInOrderMail err', err?.message);
+          }
+        }
         saveFileUsage(pdfSize, data.imageUrl, _resDoc?.CreatedBy?.objectId);
         if (updatedDoc && updatedDoc.isCompleted) {
           const hashForDoc = documentHash || updatedDoc?.DocumentHash;

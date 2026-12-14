@@ -90,6 +90,14 @@ async function sendMailProvider(req) {
 }
 
 async function sendmailv3(req) {
+  let isAuthenticated = Boolean(req.user || req.master);
+  if (!isAuthenticated) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Authentication is required to send mail.'
+    );
+  }
+
   const nonCustomMail = await sendMailProvider(req);
   return nonCustomMail;
 }
