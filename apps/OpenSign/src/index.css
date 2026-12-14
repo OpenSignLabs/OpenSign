@@ -1125,9 +1125,15 @@ html[data-theme="opensigndark"] .os-app-shell .os-sidebar {
     margin-right: -0.2rem;
   }
 
-  .os-upgrade-button {
+  .os-shell-actions > .os-upgrade-action .os-upgrade-button {
+    width: auto;
+    min-width: max-content !important;
     padding-right: 0.55rem !important;
     padding-left: 0.55rem !important;
+  }
+
+  .os-upgrade-action {
+    flex: 0 0 auto;
   }
 }
 

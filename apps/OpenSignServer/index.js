@@ -140,6 +140,25 @@ export const config = {
                 subjectPath: './files/password_reset_email_subject.txt',
                 textPath: './files/password_reset_email.txt',
                 htmlPath: './files/password_reset_email.html',
+                placeholderCallback: ({ user, placeholders }) => {
+                  const displayName =
+                    user?.get('name')?.trim() ||
+                    user?.get('Name')?.trim() ||
+                    user?.get('username') ||
+                    user?.get('email') ||
+                    '';
+                  const resetToken = new URL(placeholders.link).searchParams.get('token');
+                  const resetPageUrl = new URL(process.env.SERVER_URL?.trim() || cloudServerUrl);
+                  const basePath = resetPageUrl.pathname.replace(/\/+$/, '');
+                  resetPageUrl.pathname = `${basePath}/apps/choose_password`;
+                  resetPageUrl.search = '';
+                  resetPageUrl.searchParams.set('token', resetToken || '');
+                  resetPageUrl.searchParams.set('id', serverAppId);
+                  resetPageUrl.searchParams.set('app', appName);
+                  resetPageUrl.searchParams.set('username', displayName);
+
+                  return { link: resetPageUrl.toString() };
+                },
               },
               // The template used by Parse Server to send an email for email
               // address verification; this is a reserved template name.
@@ -169,7 +188,21 @@ export const config = {
 // javascriptKey, restAPIKey, dotNetKey, clientKey
 
 export const app = express();
+const parseMountPath = (process.env.PARSE_MOUNT || '/app').replace(/\/+$/, '') || '/';
+const parseMountPrefix = parseMountPath === '/' ? '' : parseMountPath;
+const sendMailFunctionPath = `${parseMountPrefix}/functions/sendmailv3`;
 app.use(cors());
+app.post(sendMailFunctionPath, (req, res, next) => {
+  if (
+    !req.get('X-Parse-Session-Token') &&
+    !req.get('X-Parse-Master-Key') &&
+    !req.get('Authorization') &&
+    !req.get('jwttoken')
+  ) {
+    return res.status(403).json({ error: 'Authentication is required to send mail.' });
+  }
+  next();
+});
 app.use(express.json({ limit: '100mb' }));
 app.use(express.urlencoded({ limit: '100mb', extended: true }));
 app.use(function (req, res, next) {
@@ -223,11 +256,10 @@ app.use('/public', express.static(path.join(__dirname, '/public')));
 
 // Serve the Parse API on the /parse URL prefix
 if (!process.env.TESTING) {
-  const mountPath = process.env.PARSE_MOUNT || '/app';
   try {
     const server = new ParseServer(config);
     await server.start();
-    app.use(mountPath, server.app);
+    app.use(parseMountPath, server.app);
   } catch (err) {
     console.log(err);
     process.exit();

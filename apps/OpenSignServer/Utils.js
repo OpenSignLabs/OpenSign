@@ -169,64 +169,67 @@ export function generateId(length) {
 }
 
 /**
- * FlattenPdf renders field values as static content and removes the interactive
- * form layer. Signatures are stripped entirely. Non-widget annotations (links,
- * comments, stamps) are preserved.
+ * Flatten standard AcroForm values into page content and remove their widgets.
+ * XFA or unreadable forms are left intact because pdf-lib cannot safely flatten
+ * them without risking loss of their visible values.
  * @param {string | Uint8Array | ArrayBuffer} pdfFile - pdf file.
  * @returns {Promise<Uint8Array>} flatPdf - pdf file in Uint8Array
  */
 export const flattenPdf = async pdfFile => {
   const pdfDoc = await PDFDocument.load(pdfFile, { ignoreEncryption: true });
 
+  let form;
+  let fields;
   try {
     const acroFormEntry = pdfDoc.catalog.get(PDFName.of('AcroForm'));
-    const acroForm = pdfDoc.context.lookupMaybe
-      ? pdfDoc.context.lookupMaybe(acroFormEntry)
-      : pdfDoc.context.lookup(acroFormEntry);
+    const acroForm = acroFormEntry
+      ? pdfDoc.context.lookupMaybe
+        ? pdfDoc.context.lookupMaybe(acroFormEntry, PDFDict)
+        : pdfDoc.context.lookup(acroFormEntry, PDFDict)
+      : undefined;
 
-    if (acroForm && typeof acroForm.set === 'function') {
-      // Avoid pdf-lib form APIs here; some malformed PDFs crash while
-      // iterating/removing fields. Clearing /Fields directly is safer.
-      acroForm.set(PDFName.of('Fields'), pdfDoc.context.obj([]));
-      acroForm.delete(PDFName.of('XFA'));
-      acroForm.delete(PDFName.of('SigFlags'));
+    // pdf-lib cannot flatten XFA forms. Keep them intact so PDF viewers can
+    // continue rendering the visible XFA values instead of deleting the data.
+    if (acroForm?.get(PDFName.of('XFA'))) {
+      return await pdfDoc.save({ useObjectStreams: false });
     }
+
+    form = pdfDoc.getForm();
+    fields = form.getFields();
   } catch {
-    // If AcroForm is malformed, continue with page annotation cleanup.
+    // Leave unreadable forms untouched rather than stripping visible values.
+    return await pdfDoc.save({ useObjectStreams: false });
   }
 
-  for (const page of pdfDoc.getPages()) {
-    try {
-      const annotationsRef = page.node.get(PDFName.of('Annots'));
-      if (!annotationsRef) continue;
-
-      const annotations = pdfDoc.context.lookup(annotationsRef);
-      if (!annotations || !annotations.asArray) continue;
-
-      const filtered = annotations.asArray().filter(annotRef => {
-        try {
-          const annot = pdfDoc.context.lookup(annotRef);
-          const subtype = annot?.get(PDFName.of('Subtype'));
-          return subtype?.toString() !== '/Widget';
-        } catch {
-          return true;
-        }
-      });
-
-      if (filtered.length === 0) {
-        page.node.delete(PDFName.of('Annots'));
-      } else {
-        page.node.set(PDFName.of('Annots'), pdfDoc.context.obj(filtered));
+  for (const field of fields) {
+    if (field.constructor.name === 'PDFSignature') {
+      try {
+        form.removeField(field);
+      } catch {
+        // Preserve the document if a signature field cannot be safely removed.
+        return await pdfDoc.save({ useObjectStreams: false });
       }
-    } catch {
-      // best effort cleanup
     }
+  }
+
+  fields = form.getFields();
+  if (fields.length === 0) {
+    return await pdfDoc.save({ useObjectStreams: false });
+  }
+
+  try {
+    // Native flattening copies widget appearance streams to page content.
+    form.flatten();
+  } catch {
+    // Do not clear fields if flattening fails; their appearances may hold the
+    // only copy of the values displayed by PDF viewers.
+    return await pdfDoc.save({ useObjectStreams: false });
   }
 
   try {
     pdfDoc.catalog.delete(PDFName.of('AcroForm'));
   } catch {
-    // best effort cleanup
+    // The pages are already flattened; removing an empty form is best effort.
   }
 
   return await pdfDoc.save({ useObjectStreams: false });

@@ -25,7 +25,6 @@ import {
   pdfNewWidthFun,
   signPdfFun,
   addDefaultSignatureImg,
-  replaceMailVaribles,
   convertPdfArrayBuffer,
   contractUsers,
   contactBook,
@@ -45,7 +44,6 @@ import {
   defaultWidthHeight,
   addWidgetOptions,
   textWidget,
-  mailTemplate,
   updateDateWidgetsRes,
   widgetDataValue,
   getOriginalWH,
@@ -657,13 +655,6 @@ function PdfRequestFiles(
       signerObjectId;
     let docId =
       documentId;
-    const addExtraDays = pdfDetails[0]?.TimeToCompleteDays
-      ? pdfDetails[0].TimeToCompleteDays
-      : 15;
-    let updateExpiryDate;
-    updateExpiryDate = new Date();
-    updateExpiryDate.setDate(updateExpiryDate.getDate() + addExtraDays);
-    const expiry = updateExpiryDate || pdfDetails?.[0].ExpiryDate.iso;
     //for emailVerified data checking first in localstorage
     const localuser = localStorage.getItem(
       `Parse/${localStorage.getItem("parseAppId")}/currentUser`
@@ -789,7 +780,8 @@ function PdfRequestFiles(
                   contactId,
                   objectId,
                   widgets,
-                      "Signed"
+                      "Signed",
+                  sendmail !== "false"
                 );
                 if (resSign && resSign.status === "success") {
                   dispatch(setTypedSignFont("Fasthand"));
@@ -797,8 +789,7 @@ function PdfRequestFiles(
                     (await processAfterSignComplete({
                       docId,
                       contactId,
-                      signedFileUrl: resSign.data,
-                      expiryDate: expiry
+                      signedFileUrl: resSign.data
                     }));
                 } else {
                   setIsUiLoading(false);
@@ -850,25 +841,18 @@ function PdfRequestFiles(
     }
   }
   // ----------------------------------------------------------
-  // Shared post-signing success handler.
-  // Mirrors the block that runs after `resSign.status === "success"`
-  // in the native signing flow (embedWidgetsData).
-  // Used by: native signing, QES modal completion, and QES
-  // redirect-back. All state variables are accessed from the
-  // component closure (pdfDetails, sendmail, sendInOrder, etc.).
+  // Shared post-signing success handler. It updates UI state; the signing
+  // cloud function sends any next-signer notification after saving the signature.
   //
   // Parameters:
   //   docId       – contracts_Document objectId
   //   contactId   – the signer who just signed
   //   signedFileUrl – the newly signed PDF URL (set as SignedUrl)
-  //   expiryDate  – (optional) expiry date for email template
   // ----------------------------------------------------------
   const processAfterSignComplete = async ({
     docId,
     contactId,
-    signedFileUrl,
-    expiryDate,
-    mailContext = {}
+    signedFileUrl
   }) => {
     setPdfUrl(signedFileUrl);
     setIsSigned(true);
@@ -884,142 +868,6 @@ function PdfRequestFiles(
       contactId
     );
     if (!updatedDoc?.updatedPdfDetails) return;
-    const signedDocument = updatedDoc.updatedPdfDetails[0];
-    const effectiveExtUserId =
-      mailContext.extUserId ||
-      signedDocument?.ExtUserPtr?.objectId ||
-      extUserId;
-    // --- Email next signer (same logic as native flow) ---
-    const index = updatedDoc.updatedPdfDetails?.[0]?.Signers.findIndex(
-      (x) => x.objectId === contactId
-    );
-    const removePrefill =
-      updatedDoc.updatedPdfDetails?.[0]?.Placeholders?.filter(
-        (x) => x.Role !== "prefill"
-      );
-    let newIndex = index + 1;
-    const usermail = {
-      Email: removePrefill[newIndex]?.email || ""
-    };
-    const user = usermail?.Email
-      ? usermail
-      : updatedDoc.updatedPdfDetails?.[0]?.Signers[newIndex];
-    const IsSendMail =
-      signedDocument?.IsSendMail !== undefined
-        ? signedDocument?.IsSendMail
-        : true;
-    if (
-      sendmail !== "false" &&
-      IsSendMail &&
-      updatedDoc.updatedPdfDetails?.[0]?.SendinOrder === true
-    ) {
-      const mailBody =
-            tenantMailTemplate?.body;
-      const mailSubject =
-            tenantMailTemplate?.subject;
-      const requestBody =
-        updatedDoc.updatedPdfDetails?.[0]?.RequestBody || mailBody;
-      const requestSubject =
-        updatedDoc.updatedPdfDetails?.[0]?.RequestSubject || mailSubject;
-      if (user) {
-        const addExtraDays = signedDocument?.TimeToCompleteDays || 15;
-        let expDate = expiryDate || signedDocument?.ExpiryDate?.iso;
-        if (!expiryDate) {
-          const d = new Date();
-          d.setDate(d.getDate() + addExtraDays);
-          expDate = d;
-        }
-        const newDate = new Date(expDate);
-        const localExpireDate = newDate.toLocaleDateString("en-US", {
-          day: "numeric",
-          month: "long",
-          year: "numeric"
-        });
-        let senderEmail =
-          signedDocument?.SenderMail || signedDocument?.ExtUserPtr?.Email;
-        let senderPhone = signedDocument?.ExtUserPtr?.Phone;
-        const senderName =
-          signedDocument?.SenderName ||
-          signedDocument?.ExtUserPtr?.Name;
-        const documentName = signedDocument?.Name;
-        try {
-          const url = `${localStorage.getItem("baseUrl")}functions/sendmailv3`;
-          const headers = {
-            "Content-Type": "application/json",
-            "X-Parse-Application-Id": localStorage.getItem("parseAppId"),
-            sessionToken: localStorage.getItem("accesstoken")
-          };
-          const objectId = user?.objectId;
-          const hostUrl = window.location.origin;
-          let encodeBase64;
-          if (objectId) {
-            encodeBase64 = btoa(`${docId}/${user.Email}/${objectId}`);
-          } else {
-            encodeBase64 = btoa(`${docId}/${user.Email}`);
-          }
-          let signPdf =
-                `${hostUrl}/login/${encodeBase64}`;
-          const orgName = signedDocument?.ExtUserPtr?.Company
-            ? signedDocument?.ExtUserPtr?.Company
-            : "";
-          let replaceVar;
-          if (
-            requestBody &&
-            requestSubject
-          ) {
-            const replacedRequestBody = requestBody.replace(/"/g, "'");
-            const htmlReqBody =
-              "<html><head><meta http-equiv='Content-Type' content='text/html; charset=UTF-8' /></head><body>" +
-              replacedRequestBody +
-              "</body></html>";
-            const variables = {
-              document_title: documentName,
-              note: signedDocument?.Note,
-              sender_name: senderName,
-              sender_mail: senderEmail,
-              sender_phone: senderPhone,
-              receiver_name: user?.Name || "",
-              receiver_email: user.Email,
-              receiver_phone: user?.Phone || "",
-              expiry_date: localExpireDate,
-              company_name: orgName,
-              signing_url: signPdf
-            };
-            replaceVar = replaceMailVaribles(
-              requestSubject,
-              htmlReqBody,
-              variables
-            );
-          }
-          const mailparam = {
-            note: signedDocument?.Note || "",
-            senderName: senderName,
-            senderMail: senderEmail,
-            title: documentName,
-            organization: orgName,
-            localExpireDate: localExpireDate,
-            signingUrl: signPdf
-          };
-          const mailParams = {
-            replyto: senderEmail || "",
-            extUserId: effectiveExtUserId,
-            recipient: user.Email,
-            subject: replaceVar?.subject
-              ? replaceVar?.subject
-              : mailTemplate(mailparam).subject,
-            from:
-              signedDocument?.SenderName ||
-              senderEmail,
-            html: replaceVar?.body
-              ? replaceVar?.body
-              : mailTemplate(mailparam).body
-          };
-          await axios.post(url, mailParams, { headers: headers });
-        } catch (error) {
-          console.log("error", error);
-        }
-      }
-    }
     // --- Redirect or success-page logic ---
     if (!isSuccessRoute) {
       setIsredirectCanceled(false);
