@@ -96,7 +96,7 @@ async function deductcount(docsCount, extUserId) {
     console.log('batchdoc deductcount error: ', err);
   }
 }
-async function sendMail(document, publicUrl) {
+async function sendMail(document, publicUrl, sessionToken) {
   if (document?.IsSendMail === false) return;
   const baseUrl = new URL(publicUrl);
   const timeToCompleteDays = document?.TimeToCompleteDays || 15;
@@ -134,6 +134,7 @@ async function sendMail(document, publicUrl) {
       const headers = {
         'Content-Type': 'application/json',
         'X-Parse-Application-Id': appId,
+        ...(sessionToken ? { 'X-Parse-Session-Token': sessionToken } : {}),
       };
       const objectId = signerMail[i]?.signerObjId;
       const hostUrl = baseUrl.origin;
@@ -196,7 +197,15 @@ async function sendMail(document, publicUrl) {
   }
 }
 
-async function startBulkSendInBackground(userId, Documents, Ip, parseConfig, type, publicUrl) {
+async function startBulkSendInBackground(
+  userId,
+  Documents,
+  Ip,
+  parseConfig,
+  type,
+  publicUrl,
+  sessionToken
+) {
   const BATCH_LIMIT = 50; // Parse batch limit (safe)
   const DOC_MAIL_CONCURRENCY = 5;
 
@@ -316,7 +325,7 @@ async function startBulkSendInBackground(userId, Documents, Ip, parseConfig, typ
         createdAt: response.data[0]?.success?.createdAt,
       };
       deductcount(response.data.length, resExt.id);
-      sendMail(updateDocuments, publicUrl); //sessionToken
+      await sendMail(updateDocuments, publicUrl, sessionToken);
       return { total: 1, created: 1, failed: 0 };
     }
   }
@@ -324,7 +333,10 @@ async function startBulkSendInBackground(userId, Documents, Ip, parseConfig, typ
 
 export default async function createBatchDocs(request) {
   const strDocuments = request.params.Documents;
-  const sessionToken = request.headers?.sessiontoken;
+  const sessionToken =
+    request.headers?.sessiontoken ||
+    request.headers?.['x-parse-session-token'] ||
+    request.headers?.['X-Parse-Session-Token'];
   const type = request.headers?.type || 'quicksend';
   const Documents = JSON.parse(strDocuments);
 
@@ -351,7 +363,15 @@ export default async function createBatchDocs(request) {
     }
 
     // quicksend
-    return await startBulkSendInBackground(userId, Documents, Ip, parseConfig, type, publicUrl);
+    return await startBulkSendInBackground(
+      userId,
+      Documents,
+      Ip,
+      parseConfig,
+      type,
+      publicUrl,
+      sessionToken
+    );
   } catch (err) {
     console.log('createbatchdoc error: ', err);
     const code = err?.code || 400;
