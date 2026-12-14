@@ -485,7 +485,8 @@
     "red": "rot",
     "blue": "blau",
     "black": "schwarz",
-    "yellow": "gelb"
+    "yellow": "gelb",
+    "white": "weiß"
   },
   "my-initials": "Meine Initialen",
   "upload": "Hochladen",

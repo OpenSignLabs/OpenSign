@@ -485,7 +485,8 @@
     "red": "rosso",
     "blue": "blu",
     "black": "nero",
-    "yellow": "giallo"
+    "yellow": "giallo",
+    "white": "bianco"
   },
   "my-initials": "Le mie iniziali",
   "upload": "Caricamento",

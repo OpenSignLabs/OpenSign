@@ -523,3 +523,9 @@ option {
     font-size: 20px;
   }
 }
+
+/* Dark backdrop so white ink stays visible while drawing or typing. The canvas
+   background is CSS only, so the exported PNG keeps a transparent background. */
+.white-pen-canvas {
+  background-color: #3f3f46 !important;
+}
