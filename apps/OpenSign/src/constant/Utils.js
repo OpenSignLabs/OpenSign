@@ -4349,11 +4349,11 @@ export const mailTemplate = (param) => {
     param.note +
     "</td></tr><tr><td></td><td></td></tr></table></div> <div style='margin-left:70px'><a target=_blank href=" +
     param.signingUrl +
-    "><button style='padding:12px;background-color:#d46b0f;color:white;border:0px;font-weight:bold;margin-top:30px'>Sign here</button></a></div><div style='display:flex;justify-content:center;margin-top:10px'></div></div></div><div><p> This is an automated email from " +
+    "><button style='padding:12px;background-color:#d46b0f;color:white;border:0px;font-weight:bold;margin-top:30px'>Sign here</button></a></div><div style='display:flex;justify-content:center;margin-top:10px'></div></div></div><div><p> Automated message from " +
     appName +
-    ". For any queries regarding this email, please contact the sender " +
+    ". For questions about this request, reach out to the sender directly at '" +
     param.senderMail +
-    " directly.</p></div></div></body></html> ";
+    "'.</p></div></div></body></html> ";
   return { subject, body };
 };
 
@@ -5027,21 +5027,33 @@ export const getDefaultDate = (dateStr, format) => {
 //function to get default format
 export const getDefaultFormat = (dateFormat) => dateFormat || "MM/dd/yyyy";
 
-//function to handle widget background color
-export const handleBackground = (data, isNeedSign, uniqueId) => {
-  if (data) {
-    if (isNeedSign) {
-      if (data?.Id === uniqueId) {
-        return data?.blockColor + "b0";
-      } else {
-        return "#dedddc";
-      }
-    } else {
-      return data?.blockColor + "b0";
-    }
-  } else {
-    return "rgba(203, 233, 237, 0.69)";
+const widgetBackgroundOpacity = "60";
+const selfSigningWidgetBackgroundOpacity = widgetBackgroundOpacity;
+const defaultWidgetBackground = "rgba(203, 233, 237, 0.2)";
+const selfSigningDefaultWidgetBackground = defaultWidgetBackground;
+
+export const getWidgetBackground = (data, isSelfSigning = false) => {
+  if (data?.blockColor) {
+    return `${data.blockColor}${isSelfSigning ? selfSigningWidgetBackgroundOpacity : widgetBackgroundOpacity}`;
   }
+
+  return isSelfSigning
+    ? selfSigningDefaultWidgetBackground
+    : defaultWidgetBackground;
+};
+
+//function to handle widget background color
+export const handleBackground = (
+  data,
+  isNeedSign,
+  uniqueId,
+  isSelfSigning = false
+) => {
+  if (data && isNeedSign && data?.Id !== uniqueId) {
+    return getWidgetBackground(data);
+  }
+
+  return getWidgetBackground(data, isSelfSigning);
 };
 
 export function getBase64MimeType(base64) {

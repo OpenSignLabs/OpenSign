@@ -230,7 +230,7 @@ const getCompletionEmail = (
           }
         },
         props: {
-          contents: `This is an automated email from ${appName}. For any queries regarding this email, please contact the sender <a href="mailto:{{sender_mail}}" target="_blank">{{sender_mail}}</a> directly.`
+          contents: `Automated message from ${appName}. For questions about this request, reach out to the sender directly at '<a href="mailto:{{sender_mail}}" target="_blank">{{sender_mail}}</a>'.`
         }
       }
     },

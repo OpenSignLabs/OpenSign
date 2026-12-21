@@ -263,9 +263,9 @@ export function renderAutomatedEmailFooter(context, senderEmail = '') {
   const productName = escapeHtml(context?.productName || '');
   const sender = escapeHtml(senderEmail);
   const senderText = sender
-    ? ` For any queries regarding this email, please contact the sender ${sender} directly.`
-    : '';
-  return `<div><p>This is an automated email from ${productName}.${senderText}</p></div>`;
+    ? ` For questions about this request, reach out to the sender directly at '${sender}'.`
+    : ' For questions about this request, reach out to the sender directly.';
+  return `<div><p>Automated message from ${productName}.${senderText}</p></div>`;
 }
 
 export function renderDocumentEmail({ context, heading, contentHtml, senderEmail = '' }) {
@@ -283,7 +283,7 @@ export function renderComplaintFooter(context, extUserId = '', senderEmail = '')
   const productName = escapeHtml(context?.productName || '');
   const complaintsEmail = parseEmail(context?.contacts?.complaintsEmail);
   if (!complaintsEmail) {
-    return `<p style="font-size: 13px; color:grey; text-align: center;">If you think this email is inappropriate or spam, you may file a complaint with ${productName}.</p>`;
+    return `<p style="font-size: 13px; color:grey; text-align: center;">To report unauthorized use, spam, or suspicious activity, please contact ${productName}.</p>`;
   }
 
   const traceUserId = cleanText(extUserId, 'unknown', 80);
@@ -296,7 +296,7 @@ export function renderComplaintFooter(context, extUserId = '', senderEmail = '')
   const body = encodeURIComponent(
     `Hello Support Team,\n\nI'm reporting spam activity coming from a sender using your platform.\n\nThe user ID associated with the emails is: ${traceUserId}. Please investigate this account and take appropriate action.\n\nTrace information:\nDeployment: ${deploymentId}\nTenant ID: ${tenantId}\ncontracts_Users ID: ${traceUserId}\nSending account email: ${sendingAccountEmail}\n\nThank you.`
   );
-  return `<p style="font-size: 13px; color:grey; text-align: center;">If you think this email is inappropriate or spam, you may file a complaint with ${productName} <a href="mailto:${escapeHtml(complaintsEmail)}?subject=${subject}&body=${body}">here</a>.</p>`;
+  return `<p style="font-size: 13px; color:grey; text-align: center;">To report unauthorized use, spam, or suspicious activity, please submit a complaint to ${productName} <a href="mailto:${escapeHtml(complaintsEmail)}?subject=${subject}&body=${body}">here</a>.</p>`;
 }
 
 export function buildCanonicalBrandUrl(context, pathname = '') {
