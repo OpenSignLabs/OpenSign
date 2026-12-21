@@ -62,6 +62,7 @@ const extUserResponseFields = [
   'LastEmailCountReset',
   'Timezone',
   'DateFormat',
+  'WidgetPreferences',
   'UseNameAsSender',
   'DownloadFilenameFormat',
   'MailBody',
@@ -142,6 +143,13 @@ export function projectDocumentResponse(document, include = '') {
 
   if (response.ExtUserPtr) {
     response.ExtUserPtr = pickFields(response.ExtUserPtr, extUserResponseFields);
+    if (Array.isArray(response.ExtUserPtr.WidgetPreferences)) {
+      response.ExtUserPtr.WidgetPreferences = response.ExtUserPtr.WidgetPreferences.filter(
+        preference => preference?.type === 'date'
+      ).map(preference =>
+        pickFields(preference, ['type', 'format', 'date', 'isSigningDate', 'isReadOnly'])
+      );
+    }
     if (response.ExtUserPtr.TenantId) {
       response.ExtUserPtr.TenantId = pickFields(response.ExtUserPtr.TenantId, tenantResponseFields);
     }
