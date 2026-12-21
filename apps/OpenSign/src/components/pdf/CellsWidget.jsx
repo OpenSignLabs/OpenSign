@@ -13,11 +13,16 @@ const Cell = ({
   index,
   fontSize,
   fontColor,
-  hint
+  hint,
+  backgroundColor
 }) => (
   <div
-    className={`${isEnabled ? "bg-white border-gray-400" : "select-none-cls pointer-events-none border-gray-500"} flex items-center justify-center border-[1px]`}
-    style={{ flex: `0 0 ${100 / count}%`, height: h }}
+    className={`${isEnabled ? (backgroundColor ? "border-gray-400" : "bg-white border-gray-400") : "select-none-cls pointer-events-none border-gray-500"} flex items-center justify-center border-[1px]`}
+    style={{
+      flex: `0 0 ${100 / count}%`,
+      height: h,
+      backgroundColor
+    }}
   >
     <input
       disabled={!isEnabled}
@@ -29,7 +34,7 @@ const Cell = ({
       onKeyDown={editable ? (e) => onKeyDown && onKeyDown(e, index) : undefined}
       // trigger validation when leaving a cell
       onBlur={editable ? (e) => onBlur && onBlur(e, index) : undefined}
-      className={`${isEnabled ? "placeholder-gray-300" : "placeholder-gray-500"} w-full text-center focus:outline-none bg-transparent`}
+      className="w-full text-center focus:outline-none bg-transparent"
       placeholder={hint}
       style={{ fontFamily: "Arial, sans-serif", fontSize, color: fontColor }}
     />
@@ -50,7 +55,8 @@ export default function CellsWidget({
   resizable = false,
   fontSize = "12px",
   fontColor = "black",
-  hint = ""
+  hint = "",
+  backgroundColor
 }) {
   const [cellCount, setCellCount] = useState(count);
 
@@ -136,6 +142,7 @@ export default function CellsWidget({
           fontSize={fontSize}
           fontColor={fontColor}
           hint={hints[i]}
+          backgroundColor={backgroundColor}
         />
       ))}
     </div>

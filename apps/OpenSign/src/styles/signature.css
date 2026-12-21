@@ -118,6 +118,12 @@
   translate: 0px 0px 1px;
 }
 
+.signYourselfBlock input::placeholder,
+.signYourselfBlock textarea::placeholder {
+  color: #000;
+  opacity: 1;
+}
+
 .sendMail {
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.1),

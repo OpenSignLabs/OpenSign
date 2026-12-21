@@ -19,6 +19,7 @@ import { resolveDeploymentBrand } from './utils/brandContext.js';
 import { SSOAuth } from './auth/authadapter.js';
 import runDbMigrations from './migrationdb/index.js';
 import { validateSignedLocalUrl } from './cloud/parsefunction/getSignedUrl.js';
+import { isContactBookPasswordUpdateRequired } from './cloud/parsefunction/passwordResetHelpers.js';
 let fsAdapter;
 
 if (useLocal !== 'true') {

@@ -1,4 +1,4 @@
-import { isPendingContactBookUser } from './ContactBookSignupOtp.js';
+import { isPendingContactBookUser } from './ContactBookSignup.js';
 
 const normalizeEmail = email => {
   const [localPart, domain] = email.split('@');
@@ -47,26 +47,15 @@ export default async function usersignup(request) {
     contactBookUser = await userQuery.first({ useMasterKey: true });
   }
   const isContactBookSignup = contactBookUser && (await isPendingContactBookUser(contactBookUser));
-  let isGoogleAuthenticated = false;
-  if (request.user) {
-    const authenticatedUserQuery = new Parse.Query(Parse.User);
-    const authenticatedUser = await authenticatedUserQuery.get(request.user.id, {
-      useMasterKey: true,
-    });
-    isGoogleAuthenticated = Boolean(authenticatedUser.get('authData')?.google);
-  }
   if (isContactBookSignup) {
-    const verifiedAt = request.user?.get('contactBookSignupOtpVerifiedAt');
     if (
       !request.user ||
       request.user.id !== contactBookUser.id ||
-      (!isGoogleAuthenticated &&
-        (!verifiedAt || Date.now() - new Date(verifiedAt).getTime() > 15 * 60 * 1000)) ||
-      request.user.get('email') !== email
+      request.user.get('email')?.toLowerCase().replace(/\s/g, '') !== email
     ) {
       throw new Parse.Error(
         Parse.Error.OPERATION_FORBIDDEN,
-        'Verify your email before completing registration.'
+        'An authenticated session for this contact book account is required.'
       );
     }
   }
