@@ -45,3 +45,403 @@
   font-display: swap;
   src: url("./fonts/fasthand-latin.woff2") format("woff2");
 }
+
+@font-face {
+  font-family: "Great Vibes";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/great-vibes-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Allura";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/allura-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Alex Brush";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/alex-brush-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Parisienne";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/parisienne-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sacramento";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/sacramento-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Pinyon Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/pinyon-script-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mr Dafoe";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/mr-dafoe-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Homemade Apple";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/homemade-apple-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Satisfy";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/satisfy-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Kaushan Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/kaushan-script-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Yellowtail";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/yellowtail-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Herr Von Muellerhoff";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/herr-von-muellerhoff-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mrs Saint Delafield";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/mrs-saint-delafield-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "La Belle Aurore";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/la-belle-aurore-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Monsieur La Doulaise";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/monsieur-la-doulaise-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Meddon";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/meddon-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Rouge Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/rouge-script-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Arizonia";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/arizonia-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Marck Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/marck-script-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Caveat";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/caveat-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Reenie Beanie";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/reenie-beanie-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Nothing You Could Do";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/nothing-you-could-do-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Zeyada";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/zeyada-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Qwigley";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/qwigley-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Ruthie";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/ruthie-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Cookie";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/cookie-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Italianno";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/italianno-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Tangerine";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/tangerine-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Allison";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/allison-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Birthstone";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/birthstone-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Corinthia";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/corinthia-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Ephesis";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/ephesis-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Imperial Script";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/imperial-script-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Licorice";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/licorice-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mea Culpa";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/mea-culpa-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Ms Madi";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/ms-madi-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Petemoss";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/petemoss-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Sassy Frass";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/sassy-frass-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Send Flowers";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/send-flowers-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Updock";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/updock-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Waterfall";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/waterfall-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Comforter";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/comforter-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Hurricane";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/hurricane-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Island Moments";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/island-moments-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Love Light";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/love-light-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Moon Dance";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/moon-dance-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "The Nautigal";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/the-nautigal-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "WindSong";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/windsong-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Mr De Haviland";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/mr-de-haviland-latin.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Lovers Quarrel";
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url("./fonts/lovers-quarrel-latin.woff2") format("woff2");
+}
