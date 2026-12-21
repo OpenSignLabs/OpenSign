@@ -662,6 +662,9 @@ const TemplatePlaceholder = () => {
           setFontColor("black");
         }
         setCurrWidgetsDetails({ ...dropObj, pageNumber: targetPageNumber });
+        if (dragTypeValue === "signature" && isSendAlert) {
+          setIsSendAlert(false);
+        }
       } else {
         setIsReceipent(false);
       }

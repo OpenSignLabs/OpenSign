@@ -14,7 +14,8 @@ import {
   selectCheckbox,
   isBase64,
   drawWidget,
-  changeDateToMomentFormat
+  changeDateToMomentFormat,
+  getWidgetBackground
 } from "../../constant/Utils";
 import "react-datepicker/dist/react-datepicker.css";
 import "../../styles/signature.css";
@@ -37,14 +38,36 @@ function PlaceholderType(props) {
   const defaultData = props?.pos?.options?.defaultValue;
   const response = props?.pos?.options?.response;
   const type = props?.pos?.type;
+  const isActiveSigner =
+    props.isActiveSigner ??
+    (props.signerObjId != null &&
+      props.data?.signerObjId != null &&
+      String(props.data.signerObjId) === String(props.signerObjId));
   const iswidgetEnable =
     props.isSignYourself ||
     ((props.isSelfSign || props.isNeedSign) &&
-      props.data?.signerObjId === props.signerObjId);
+      (props.isNeedSign
+        ? isActiveSigner
+        : props.data?.signerObjId === props.signerObjId));
   const isReadOnly =
     props?.data?.Role !== "prefill" &&
     (props.pos.options?.isReadOnly ||
-      props.data?.signerObjId !== props.signerObjId);
+      (props.isNeedSign
+        ? !isActiveSigner
+        : props.data?.signerObjId !== props.signerObjId));
+  const isSigning =
+    props.isNeedSign || props.isSignYourself || props.isSelfSign;
+  const isSelfSigningFlow =
+    props.isSignYourself || (props.isSelfSign && !props.isNeedSign);
+  const signingWidgetBackground = getWidgetBackground(
+    props?.data,
+    isSelfSigningFlow
+  );
+  const textFieldBackground = isSigning
+    ? signingWidgetBackground
+    : isReadOnly
+      ? props.data?.blockColor
+      : "white";
   // prefer the latest response value over any default value
   //props?.isPrefillModal is used to handle in create template flow when user use use-template button
   //then prefill details should not be reflect on pdf document it should only show in modal
@@ -66,6 +89,10 @@ function PlaceholderType(props) {
     width: "100%",
     display: "flex",
     height: "100%"
+  };
+  const textFieldStyle = {
+    ...textWidgetStyle,
+    ...(isSigning ? { background: textFieldBackground } : {})
   };
   useEffect(() => {
     if (!props?.isPrefillModal) {
@@ -351,7 +378,7 @@ function PlaceholderType(props) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: "none"
           }}
           name="text"
@@ -360,7 +387,7 @@ function PlaceholderType(props) {
           cols="50"
         />
       ) : (
-        <div style={textWidgetStyle} className="select-none-cls">
+        <div style={textFieldStyle} className="select-none-cls">
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -388,6 +415,7 @@ function PlaceholderType(props) {
           fontSize={fontSize}
           fontColor={fontColor}
           hint={formatWidgetName()}
+          backgroundColor={isSigning ? textFieldBackground : undefined}
           onCellCountChange={handleCellResize}
         />
       );
@@ -463,14 +491,14 @@ function PlaceholderType(props) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: "none"
           }}
           cols="50"
           disabled={props.isNeedSign && isReadOnly}
         />
       ) : (
-        <div className="flex h-full select-none-cls" style={textWidgetStyle}>
+        <div className="flex h-full select-none-cls" style={textFieldStyle}>
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -487,14 +515,14 @@ function PlaceholderType(props) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: "none"
           }}
           cols="50"
           disabled={props.isNeedSign && isReadOnly}
         />
       ) : (
-        <div style={textWidgetStyle} className="select-none-cls">
+        <div style={textFieldStyle} className="select-none-cls">
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -511,14 +539,14 @@ function PlaceholderType(props) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: "none"
           }}
           cols="50"
           disabled={props.isNeedSign && isReadOnly}
         />
       ) : (
-        <div style={textWidgetStyle} className="select-none-cls">
+        <div style={textFieldStyle} className="select-none-cls">
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -588,14 +616,14 @@ function PlaceholderType(props) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: "none"
           }}
           cols="1"
           disabled={props.isNeedSign && isReadOnly}
         />
       ) : (
-        <div style={textWidgetStyle} className="select-none-cls">
+        <div style={textFieldStyle} className="select-none-cls">
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -680,7 +708,7 @@ function PlaceholderType(props) {
             fontFamily: "Arial, sans-serif",
             fontSize: fontSize,
             color: fontColor,
-            background: "white"
+            background: textFieldBackground
           }}
           className="w-full resize-none overflow-hidden text-base-content item-center outline-none"
         />

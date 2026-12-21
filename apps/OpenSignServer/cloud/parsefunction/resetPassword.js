@@ -1,3 +1,5 @@
+import { revokeUserApiTokens, revokeUserSessions } from './passwordResetHelpers.js';
+
 export default async function resetPassword(request) {
   const userId = request.params.userId;
   const newPassword = request.params.password;
@@ -51,8 +53,28 @@ export default async function resetPassword(request) {
       throw new Parse.Error(Parse.Error.OBJECT_NOT_FOUND, 'User not found.');
     }
 
+    const contactBookQuery = new Parse.Query('contracts_Contactbook');
+    contactBookQuery.equalTo('UserId', {
+      __type: 'Pointer',
+      className: '_User',
+      objectId: user.id,
+    });
+    contactBookQuery.notEqualTo('IsDeleted', true);
+    const isContactBookUser = Boolean(await contactBookQuery.first({ useMasterKey: true }));
+    const email = user.get('email') || user.get('username') || '';
+    if (isContactBookUser && newPassword.trim().toLowerCase() === email.trim().toLowerCase()) {
+      throw new Parse.Error(
+        Parse.Error.INVALID_ARGUMENT,
+        'Choose a password that is different from your email address.'
+      );
+    }
+
     user.set('password', newPassword);
+    user.unset('contactBookPasswordUpdateRequired');
+    user.unset('contactBookPasswordResetSentAt');
+    if (isContactBookUser) user.set('contactBookPasswordHasBeenUpdated', true);
     await user.save(null, { useMasterKey: true });
+    await revokeUserSessions(user.id);
 
     return { status: 'success', message: 'Password has been reset.' };
   } catch (error) {
