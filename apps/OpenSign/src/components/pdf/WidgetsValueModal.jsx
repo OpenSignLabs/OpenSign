@@ -23,7 +23,6 @@ import {
   convertBase64ToFile,
   generatePdfName,
   getDefaultDate,
-  getDefaultFormat,
   getBase64MimeType,
   drawWidget,
   getBase64FromUrl,
@@ -87,9 +86,11 @@ function WidgetsValueModal(props) {
     saveSignCheckbox: mysign,
     myStamp
   } = useSelector((state) => state.widget);
+  const { userInfo } = useSelector((state) => state.user);
   const { t } = useTranslation();
   const canvasRef = useRef(null);
   const {
+    signerInfo,
     xyPosition,
     uniqueId,
     pageNumber,
@@ -99,6 +100,15 @@ function WidgetsValueModal(props) {
     signatureTypes,
     penColors
   } = props;
+  const extUser = JSON.parse(localStorage.getItem("Extand_Class") || "[]")?.[0];
+  const documentOwner = props.pdfDetails?.[0]?.ExtUserPtr || signerInfo;
+  const dateWidgetPreference =
+    documentOwner?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    userInfo?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    extUser?.WidgetPreferences?.find((widget) => widget.type === "date");
+  const preferredDateFormat = dateWidgetPreference?.format || "MM/dd/yyyy";
+  const selectedDateFormat =
+    currWidgetsDetails?.options?.validation?.format || preferredDateFormat;
   const previousWidgetRes = signatureResponse?.find(
     (item) => item.type === currWidgetsDetails?.type
   );
@@ -137,7 +147,7 @@ function WidgetsValueModal(props) {
     currWidgetsDetails?.options?.response
       ? getDefaultDate(
           currWidgetsDetails?.options?.response,
-          currWidgetsDetails?.options?.validation?.format
+          selectedDateFormat
         )
       : ""
   );
@@ -250,9 +260,7 @@ function WidgetsValueModal(props) {
       const isDateChange = true;
       const dateObj = {
         date: startDate,
-        format: getDefaultFormat(
-          currWidgetsDetails?.options?.validation?.format
-        )
+        format: selectedDateFormat
       };
       handleSaveDate(dateObj, isDateChange); //function to save date and format in local array
     }
@@ -1553,17 +1561,13 @@ function WidgetsValueModal(props) {
                   onChange={handleOnDateChange}
                   popperPlacement="top-end"
                   customInput={<ExampleCustomInput />}
-                  dateFormat={
-                    selectDate?.format ||
-                    currWidgetsDetails?.options?.validation?.format ||
-                    "MM/dd/yyyy"
-                  }
+                  dateFormat={selectDate?.format || selectedDateFormat}
                   portalId="root-portal"
                 />
               </div>
               {/* Format */}
               <span className="mt-1 text-gray-300 uppercase">
-                {currWidgetsDetails?.options?.validation?.format}
+                {selectDate?.format || selectedDateFormat}
               </span>
             </div>
             {/* hint */}

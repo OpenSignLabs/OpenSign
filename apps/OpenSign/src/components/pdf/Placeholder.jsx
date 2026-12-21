@@ -19,7 +19,6 @@ import {
   months,
   years,
   getDefaultDate,
-  getDefaultFormat,
   handleBackground,
   isEmptyValue
 } from "../../constant/Utils";
@@ -27,7 +26,7 @@ import PlaceholderType from "./PlaceholderType";
 import moment from "moment";
 import "../../styles/opensigndrive.css";
 import { useTranslation } from "react-i18next";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { setIsShowModal } from "../../redux/reducers/widgetSlice";
 import { themeColor } from "../../constant/const";
 import { useGuidelinesContext } from "../../context/GuidelinesContext";
@@ -54,7 +53,18 @@ DatePickerCustomInput.displayName = "DatePickerCustomInput";
 function Placeholder(props) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const { userInfo } = useSelector((state) => state.user);
   const { showGuidelines } = useGuidelinesContext();
+  const extUser = JSON.parse(localStorage.getItem("Extand_Class") || "[]")?.[0];
+  const documentOwner = props.pdfDetails?.[0]?.ExtUserPtr;
+  const dateWidgetPreference =
+    documentOwner?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    userInfo?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    extUser?.WidgetPreferences?.find((widget) => widget.type === "date");
+  const preferredDateFormat = dateWidgetPreference?.format || "MM/dd/yyyy";
+  const widgetFormat =
+    props.pos?.options?.validation?.format || preferredDateFormat;
+  const dateFieldFormat = widgetFormat;
   const statusArr = ["Required", "Optional"];
   const widgetData =
     props.pos?.options?.defaultValue || props.pos?.options?.response;
@@ -73,9 +83,7 @@ function Placeholder(props) {
     props.pos?.options?.response === "today" ? true : false
   );
   const selectedFormatIndex = dateFormatList?.findIndex(
-    (item) =>
-      item.format === selectDate?.format ||
-      item?.format === props.pos?.options?.validation?.format
+    (item) => item.format === selectDate?.format
   );
 
   const isSelfSign = props.isSignYourself || props.isSelfSign;
@@ -97,7 +105,7 @@ function Placeholder(props) {
   const startDate = props?.pos?.options?.response
     ? getDefaultDate(
         props?.pos?.options?.response,
-        props.pos?.options?.validation?.format
+        dateFieldFormat
       )
     : "";
   useEffect(() => {
@@ -112,7 +120,7 @@ function Placeholder(props) {
       const isDateChange = true;
       const dateObj = {
         date: startDate,
-        format: getDefaultFormat(props.pos?.options?.validation?.format)
+        format: dateFieldFormat
       };
       handleSaveDate(dateObj, isDateChange); //function to save date and format in local array
     }
@@ -758,6 +766,15 @@ function Placeholder(props) {
   };
   const resetDateFormState = () => {
     const isTodayDate = props.pos?.options?.response === "today";
+    const response = props.pos?.options?.response || "";
+    const parsedDate =
+      response && response !== "today" && dateFieldFormat !== widgetFormat
+        ? getDefaultDate(response, widgetFormat) || new Date(response)
+        : null;
+    const date =
+      parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? moment(parsedDate).format(changeDateToMomentFormat(dateFieldFormat))
+        : response;
     setFormdata({
       status: props?.pos?.options?.status || "required",
       isReadOnly: props?.pos?.options?.isReadOnly || false,
@@ -766,8 +783,8 @@ function Placeholder(props) {
     });
     setIsToday(isTodayDate);
     setSelectDate({
-      date: isTodayDate ? "" : props.pos?.options?.response || "",
-      format: props.pos?.options?.validation?.format || "MM/dd/yyyy"
+      date: isTodayDate ? "" : date,
+      format: dateFieldFormat
     });
   };
 
