@@ -9,16 +9,18 @@ import {
 } from "../constant/const";
 import Alert from "../primitives/Alert";
 import { appInfo } from "../constant/appinfo";
+import { applySavedTheme } from "../utils/theme";
 import { fetchAppInfo } from "../redux/reducers/infoReducer";
 import { showTenant } from "../redux/reducers/ShowTenant";
+import { getAppLogo } from "../constant/utils/tenantDownloads.js";
 import {
-  getAppLogo,
   saveLanguageInLocal,
   usertimezone
-} from "../constant/Utils";
+} from "../constant/utils/coreConstants.js";
 import Loader from "../primitives/Loader";
 import { useTranslation } from "react-i18next";
 import SelectLanguage from "../components/pdf/SelectLanguage";
+import useOtpLockout, { recordOtpLockout } from "../hook/useOtpLockout";
 
 function Login() {
   const appName =
@@ -35,7 +37,11 @@ function Login() {
     passwordVisible: false,
     loading: false,
     thirdpartyLoader: false,
+    contactBookOtp: "",
+    contactBookOtpError: "",
+    contactBookOtpVerified: false,
   });
+  const contactBookOtpLocked = useOtpLockout(state.email);
   const [userDetails, setUserDetails] = useState({
     Company: "",
     Destination: ""
@@ -64,14 +70,14 @@ function Login() {
     }
   };
 
-  const showToast = (type, msg, duration = 2000) => {
+  const showToast = (type, msg) => {
     setState((prev) => ({
       ...prev,
       loading: false,
       alertType: type,
       alertMsg: msg
     }));
-    setTimeout(() => setState((prev) => ({ ...prev, alertMsg: "" })), duration);
+    setTimeout(() => setState((prev) => ({ ...prev, alertMsg: "" })), 2000);
   };
 
   const checkUserExt = async () => {
@@ -119,10 +125,6 @@ function Login() {
         setState({ ...state, loading: false });
         return;
       }
-      if (_user?.passwordUpdateRequired) {
-        showToast("success", t("verification-code-sent"), 8000);
-        return;
-      }
       // Get extended user data (including 2FA status) using cloud function
       try {
         if (_user?.contactBookSignupPending) {
@@ -132,7 +134,9 @@ function Login() {
           setIsModal(true);
           setState((prev) => ({
             ...prev,
-            loading: false
+            loading: false,
+            contactBookOtp: "",
+            contactBookOtpVerified: false
           }));
           return;
         }
@@ -146,16 +150,74 @@ function Login() {
     } catch (error) {
       console.error("Error while logging in user", error);
       setState((prev) => ({ ...prev, loading: false }));
-      if (error?.code === 1001) {
+      if (recordOtpLockout(state.email, error)) {
+        showToast("danger", t("otp-locked"));
+      } else if (error?.code === 1001) {
         showToast("danger", t("action-prohibited"));
       } else {
         showToast("danger", t("invalid-username-password-region"));
       }
     }
   };
+
+  const verifyContactBookOtp = async (event) => {
+    event.preventDefault();
+    if (!state.contactBookOtp) {
+      showToast("warning", t("verification-code-required"));
+      return;
+    }
+    try {
+      setThirdpartyLoader(true);
+      await Parse.Cloud.run("verifycontactbookotp", {
+        otp: state.contactBookOtp
+      });
+      setState((prev) => ({
+        ...prev,
+        contactBookOtpVerified: true,
+        contactBookOtp: "",
+        contactBookOtpError: ""
+      }));
+    } catch (error) {
+      const isOtpLocked = recordOtpLockout(state.email, error);
+      setState((prev) => ({
+        ...prev,
+        contactBookOtpError: isOtpLocked
+          ? ""
+          : error.message || t("verification-code-invalid")
+      }));
+      if (!isOtpLocked) {
+        showToast("danger", error.message || t("verification-code-invalid"));
+      }
+    } finally {
+      setThirdpartyLoader(false);
+    }
+  };
+
+  const resendContactBookOtp = async () => {
+    try {
+      setThirdpartyLoader(true);
+      await Parse.Cloud.run("sendcontactbookotp");
+      showToast("success", t("guest-email-alert"));
+    } catch (error) {
+      const isOtpLocked = recordOtpLockout(state.email, error);
+      setState((prev) => ({
+        ...prev,
+        contactBookOtpError: isOtpLocked ? "" : error.message || ""
+      }));
+      if (!isOtpLocked) {
+        showToast("danger", error.message || t("something-went-wrong-mssg"));
+      }
+    } finally {
+      setThirdpartyLoader(false);
+    }
+  };
   const handleLoginBtn = async (event) => {
     event.preventDefault();
-    if (!emailRegex.test(state.email)) {
+    if (!state.email || !state.email.trim()) {
+      alert(t("input-required"));
+      return;
+    }
+    if (state.email.includes("@") && !emailRegex.test(state.email)) {
       alert(t("valid-email-alert"));
       return;
     }
@@ -197,6 +259,7 @@ function Login() {
                 location?.state?.from || `/${menu.pageType}/${menu.pageId}`;
               const _role = _currentRole.replace("contracts_", "");
               const extInfo = JSON.parse(JSON.stringify(extUser));
+              applySavedTheme(extUser?.get("Theme"));
               localStorage.setItem("_user_role", _role);
               localStorage.setItem("Extand_Class", JSON.stringify([extUser]));
               localStorage.setItem("userEmail", extInfo?.Email);
@@ -227,10 +290,10 @@ function Login() {
           logOutUser();
         }
       } catch (error) {
-        console.error("err in fetching extUser", err);
-        showToast("danger", `${err.message}`);
-        const payload = { sessionToken: _user.sessionToken };
-        handleSubmitbtn(payload);
+        console.error("err in fetching extUser", error);
+        showToast("danger", `${error?.message || t("something-went-wrong-mssg")}`);
+        const payload = { sessionToken: _user?.sessionToken };
+        if (payload.sessionToken) handleSubmitbtn(payload);
       } finally {
         setThirdpartyLoader(false);
       }
@@ -255,6 +318,7 @@ function Login() {
           if (menu) {
             const extInfo = JSON.parse(JSON.stringify(extUser));
             const _role = _currentRole.replace("contracts_", "");
+            applySavedTheme(extUser?.get("Theme"));
             localStorage.setItem("_user_role", _role);
             const redirectUrl =
               location?.state?.from || `/${menu.pageType}/${menu.pageId}`;
@@ -298,7 +362,12 @@ function Login() {
 
 
   const handleSubmitbtn = async (e) => {
-    e.preventDefault();
+    // Also called from the recovery path, which has no DOM event.
+    e?.preventDefault?.();
+    if (!state.contactBookOtpVerified) {
+      showToast("warning", t("verification-code-required"));
+      return;
+    }
     if (userDetails.Destination && userDetails.Company) {
       setThirdpartyLoader(true);
       const payload = { sessionToken: localStorage.getItem("accesstoken") };
@@ -324,18 +393,15 @@ function Login() {
             email: userInformation.email,
             phone: userInformation?.phone || "",
             company: userDetails.Company,
-            jobTitle: userDetails.JobTitle
+            jobTitle: userDetails.Destination
           };
           localStorage.setItem("userDetails", JSON.stringify(LocalUserDetails));
           thirdpartyLoginfn(userSignUp.sessionToken);
         } else {
-          alert(userSignUp.message);
+          alert(userSignUp?.message || t("something-went-wrong-mssg"));
         }
-      } else if (
-        payload &&
-        payload.message.replace(/ /g, "_") === "Internal_server_err"
-      ) {
-        alert(t("server-error"));
+      } else {
+        alert(t("something-went-wrong-mssg"));
       }
     } else {
       showToast("warning", t("fill-required-details!"));
@@ -389,6 +455,7 @@ function Login() {
             if (checkLanguage) {
               checkLanguage && i18n.changeLanguage(checkLanguage);
             }
+            applySavedTheme(extUser?.get("Theme"));
             const extInfo = JSON.parse(JSON.stringify(extUser));
             // Continue with storing user data and redirecting
             localStorage.setItem("Extand_Class", JSON.stringify([extUser]));
@@ -530,7 +597,7 @@ function Login() {
                           </label>
                           <input
                             id="email"
-                            type="email"
+                            type="text"
                             className="op-input op-input-bordered op-input-sm hover:border-base-content w-full text-xs"
                             name="email"
                             autoComplete="username"
@@ -595,7 +662,7 @@ function Login() {
                             <button
                               type="submit"
                               className="op-btn op-btn-primary"
-                              disabled={state.loading}
+                              disabled={state.loading || contactBookOtpLocked}
                             >
                               {state.loading ? t("loading") : t("login")}
                             </button>
@@ -616,80 +683,146 @@ function Login() {
           </div>
           <ModalUi
             isOpen={isModal}
-            title={t("additional-info")}
+            title={
+              state.contactBookOtpVerified
+                ? t("additional-info")
+                : t("verification")
+            }
             showClose={false}
           >
             <form className="px-4 py-3 text-base-content">
-              <div className="mb-3">
-                <label
-                  htmlFor="Company"
-                  style={{ display: "flex" }}
-                  className="block text-xs font-semibold"
-                >
-                  {t("company")}{" "}
-                  <span className="text-[red] text-[13px]">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="op-input op-input-bordered op-input-sm hover:border-base-content w-full text-xs"
-                  id="Company"
-                  value={userDetails.Company}
-                  onChange={(e) =>
-                    setUserDetails({
-                      ...userDetails,
-                      Company: e.target.value
-                    })
-                  }
-                  onInvalid={(e) =>
-                    e.target.setCustomValidity(t("input-required"))
-                  }
-                  onInput={(e) => e.target.setCustomValidity("")}
-                  required
-                />
-              </div>
-              <div className="mb-3">
-                <label
-                  htmlFor="JobTitle"
-                  style={{ display: "flex" }}
-                  className="block text-xs font-semibold"
-                >
-                  {t("job-title")}
-                  <span className="text-[red] text-[13px]">*</span>
-                </label>
-                <input
-                  type="text"
-                  className="op-input op-input-bordered op-input-sm hover:border-base-content w-full text-xs"
-                  id="JobTitle"
-                  value={userDetails.Destination}
-                  onChange={(e) =>
-                    setUserDetails({
-                      ...userDetails,
-                      Destination: e.target.value
-                    })
-                  }
-                  onInvalid={(e) =>
-                    e.target.setCustomValidity(t("input-required"))
-                  }
-                  onInput={(e) => e.target.setCustomValidity("")}
-                  required
-                />
-              </div>
-              <div className="mt-4 gap-2 flex flex-row">
-                <button
-                  type="button"
-                  className="op-btn op-btn-primary"
-                  onClick={(e) => handleSubmitbtn(e)}
-                >
-                  {t("login")}
-                </button>
-                <button
-                  type="button"
-                  className="op-btn op-btn-ghost text-base-content"
-                  onClick={logOutUser}
-                >
-                  {t("cancel")}
-                </button>
-              </div>
+              {!state.contactBookOtpVerified ? (
+                <>
+                  <p className="mb-3 text-sm">{t("guest-email-alert")}</p>
+                  {contactBookOtpLocked && (
+                    <p className="mb-3 text-sm text-error" role="alert">
+                      {t("otp-locked")}
+                    </p>
+                  )}
+                  <label
+                    htmlFor="ContactBookOtp"
+                    className="block text-xs font-semibold"
+                  >
+                    {t("verification-code")}
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={4}
+                    className="op-input op-input-bordered op-input-sm w-full text-xs"
+                    id="ContactBookOtp"
+                    value={state.contactBookOtp}
+                    disabled={contactBookOtpLocked || state.thirdpartyLoader}
+                    onChange={(e) =>
+                      setState((prev) => ({
+                        ...prev,
+                        contactBookOtp: e.target.value.replace(/\D/g, ""),
+                        contactBookOtpError: ""
+                      }))
+                    }
+                    placeholder={t("enter-verification-code")}
+                    required
+                  />
+                  <div className="mt-4 gap-2 flex flex-row">
+                    <button
+                      type="button"
+                      className="op-btn op-btn-primary"
+                      onClick={verifyContactBookOtp}
+                      disabled={contactBookOtpLocked || state.thirdpartyLoader}
+                    >
+                      {t("verify")}
+                    </button>
+                    <button
+                      type="button"
+                      className="op-btn op-btn-ghost text-base-content"
+                      onClick={resendContactBookOtp}
+                      disabled={contactBookOtpLocked || state.thirdpartyLoader}
+                    >
+                      {t("resend-otp")}
+                    </button>
+                    <button
+                      type="button"
+                      className="op-btn op-btn-ghost text-base-content"
+                      onClick={logOutUser}
+                    >
+                      {t("cancel")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <div className="mb-3">
+                    <label
+                      htmlFor="Company"
+                      style={{ display: "flex" }}
+                      className="block text-xs font-semibold"
+                    >
+                      {t("company")}{" "}
+                      <span className="text-[red] text-[13px]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="op-input op-input-bordered op-input-sm hover:border-base-content w-full text-xs"
+                      id="Company"
+                      value={userDetails.Company}
+                      onChange={(e) =>
+                        setUserDetails({
+                          ...userDetails,
+                          Company: e.target.value
+                        })
+                      }
+                      onInvalid={(e) =>
+                        e.target.setCustomValidity(t("input-required"))
+                      }
+                      onInput={(e) => e.target.setCustomValidity("")}
+                      required
+                    />
+                  </div>
+                  <div className="mb-3">
+                    <label
+                      htmlFor="JobTitle"
+                      style={{ display: "flex" }}
+                      className="block text-xs font-semibold"
+                    >
+                      {t("job-title")}
+                      <span className="text-[red] text-[13px]">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      className="op-input op-input-bordered op-input-sm hover:border-base-content w-full text-xs"
+                      id="JobTitle"
+                      value={userDetails.Destination}
+                      onChange={(e) =>
+                        setUserDetails({
+                          ...userDetails,
+                          Destination: e.target.value
+                        })
+                      }
+                      onInvalid={(e) =>
+                        e.target.setCustomValidity(t("input-required"))
+                      }
+                      onInput={(e) => e.target.setCustomValidity("")}
+                      required
+                    />
+                  </div>
+                  <div className="mt-4 gap-2 flex flex-row">
+                    <button
+                      type="button"
+                      className="op-btn op-btn-primary"
+                      onClick={(e) => handleSubmitbtn(e)}
+                    >
+                      {t("login")}
+                    </button>
+                    <button
+                      type="button"
+                      className="op-btn op-btn-ghost text-base-content"
+                      onClick={logOutUser}
+                    >
+                      {t("cancel")}
+                    </button>
+                  </div>
+                </>
+              )}
             </form>
           </ModalUi>
         </div>

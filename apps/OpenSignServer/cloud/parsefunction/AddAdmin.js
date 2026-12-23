@@ -1,3 +1,4 @@
+import { logger } from '../../utils/logger.js';
 async function addTeamAndOrg(extUser) {
   try {
     const extUserCls = new Parse.Query('contracts_Users');
@@ -50,7 +51,7 @@ async function addTeamAndOrg(extUser) {
       const extUserRes = await updateUser.save(null, { useMasterKey: true });
     }
   } catch (err) {
-    console.log('err in add team, role, org', err);
+    logger.info('err in add team, role, org', err);
   }
 }
 
@@ -142,7 +143,7 @@ export default async function AddAdmin(request) {
         partnerQuery.set('Address', userDetails.address);
       }
       const tenantRes = await partnerQuery.save(null, { useMasterKey: true });
-      // console.log("tenantRes ", tenantRes);
+      // logger.info("tenantRes ", tenantRes);
       const newObj = new Parse.Object('contracts_Users');
       newObj.set('UserId', {
         __type: 'Pointer',
@@ -185,6 +186,6 @@ export default async function AddAdmin(request) {
       return { message: 'User sign up', sessionToken: user.sessionToken };
     }
   } catch (err) {
-    console.log('Err ', err);
+    logger.info('Err ', err);
   }
 }

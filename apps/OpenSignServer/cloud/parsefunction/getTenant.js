@@ -1,3 +1,5 @@
+import { logger } from '../../utils/logger.js';
+
 async function getTenantByUserId(userId, contactId, excludeCounts = false) {
   try {
     if (contactId) {
@@ -49,10 +51,11 @@ async function getTenantByUserId(userId, contactId, excludeCounts = false) {
       }
     }
   } catch (err) {
-    console.log('err in getTenant ', err);
+    logger.info('err in getTenant ', err);
     return 'user does not exist!';
   }
 }
+
 export default async function getTenant(request) {
   const userId = request.params.userId || '';
   const contactId = request.params.contactId || '';

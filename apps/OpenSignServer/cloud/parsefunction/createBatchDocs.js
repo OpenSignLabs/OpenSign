@@ -4,6 +4,7 @@ import { setDocumentCount } from '../../utils/CountUtils.js';
 
 import crypto from 'crypto';
 import sendSystemMail from './sendSystemMail.js';
+import { logger } from '../../utils/logger.js';
 
 function chunkArray(arr, size) {
   const out = [];
@@ -83,7 +84,7 @@ async function sendOwnerSummaryEmail({
 
     await sendSystemMail({ params });
   } catch (e) {
-    console.log('batchdoc Failed to send owner summary email:', e?.message || e);
+    logger.info('batchdoc Failed to send owner summary email:', e?.message || e);
   }
 }
 
@@ -93,7 +94,7 @@ async function deductcount(docsCount, extUserId) {
       setDocumentCount(extUserId, docsCount);
     }
   } catch (err) {
-    console.log('batchdoc deductcount error: ', err);
+    logger.info('batchdoc deductcount error: ', err);
   }
 }
 async function sendMail(document, publicUrl, sessionToken) {
@@ -112,9 +113,10 @@ async function sendMail(document, publicUrl, sessionToken) {
   const senderName = document?.SenderName || document.ExtUserPtr.Name;
   const senderEmail = document?.SenderMail || document.ExtUserPtr.Email;
   const from =
-    document?.SenderName || document?.ExtUserPtr?.UseNameAsSender === true
+    document?.SenderName ||
+    (document?.ExtUserPtr?.UseNameAsSender === true
       ? document.ExtUserPtr.Name
-      : senderEmail;
+      : senderEmail);
 
   if (document.SendinOrder) {
     const getRole = signer => signer?.SignerRole || signer?.signer_role || signer?.role || 'signer';
@@ -192,7 +194,7 @@ async function sendMail(document, publicUrl, sessionToken) {
       };
       await axios.post(url, params, { headers: headers });
     } catch (error) {
-      console.log('batchdoc sendmail error: ', error);
+      logger.info('batchdoc sendmail error: ', error);
     }
   }
 }
@@ -315,7 +317,7 @@ async function startBulkSendInBackground(
     const newrequests = [requests?.[0]];
     const response = await axios.post('batch', { requests: newrequests }, parseConfig);
     // Handle the batch query response
-    // console.log('Batch query response:', response.data);
+    // logger.info('Batch query response:', response.data);
     if (response.data && response.data.length > 0) {
       const document = Documents?.[0];
       const updateDocuments = {
@@ -341,8 +343,8 @@ export default async function createBatchDocs(request) {
   const Documents = JSON.parse(strDocuments);
 
   const Ip = request?.headers?.['x-real-ip'] || '';
-  // Use the browser origin so signing links keep the custom domain.
-  let publicUrl = request.headers.origin || request.headers.public_url;
+  // public_url is resolved from the Origin only when it is an allowed domain.
+  let publicUrl = request.headers.public_url;
   const parseConfig = {
     baseURL: serverUrl,
     headers: {
@@ -373,7 +375,7 @@ export default async function createBatchDocs(request) {
       sessionToken
     );
   } catch (err) {
-    console.log('createbatchdoc error: ', err);
+    logger.info('createbatchdoc error: ', err);
     const code = err?.code || 400;
     const msg = err?.message || 'Something went wrong.';
     throw new Parse.Error(code, msg);

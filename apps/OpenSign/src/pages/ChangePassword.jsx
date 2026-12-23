@@ -37,21 +37,46 @@ function ChangePassword() {
     try {
       if (newpassword === confirmpassword) {
         if (lengthValid && caseDigitValid && specialCharValid) {
-          await Parse.Cloud.run("changepassword", {
-            currentPassword: currentpassword,
-            newPassword: newpassword
-          });
-          setCurrentPassword("");
-          setnewpassword("");
-          setconfirmpassword("");
-          alert(t("password-update-alert-1"));
+          Parse.User.logIn(localStorage.getItem("userEmail"), currentpassword)
+            .then(async (user) => {
+              if (user) {
+                const User = new Parse.User();
+                const query = new Parse.Query(User);
+                await query.get(user.id).then((user) => {
+                  // Updates the data we want
+                  user.set("password", newpassword);
+                  user
+                    .save()
+                    .then(async () => {
+                      let _user = user.toJSON();
+                      if (_user) {
+                        await Parse.User.become(_user.sessionToken);
+                        localStorage.setItem("accesstoken", _user.sessionToken);
+                      }
+                      setCurrentPassword("");
+                      setnewpassword("");
+                      setconfirmpassword("");
+                      alert(t("password-update-alert-1"));
+                    })
+                    .catch((error) => {
+                      console.log("err", error);
+                      alert(t("something-went-wrong-mssg"));
+                    });
+                });
+              } else {
+                alert(t("password-update-alert-2"));
+              }
+            })
+            .catch((error) => {
+              alert(t("password-update-alert-3"));
+              console.error("Error while logging in user", error);
+            });
         }
       } else {
         alert(t("password-update-alert-4"));
       }
     } catch (error) {
       console.log("err", error);
-      alert(error?.message || t("password-update-alert-3"));
     }
   };
   if (localStorage.getItem("accesstoken") === null) {

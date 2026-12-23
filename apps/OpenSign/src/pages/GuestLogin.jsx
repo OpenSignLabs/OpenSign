@@ -6,9 +6,9 @@ import {
 } from "../constant/const";
 import {
   contractUsers,
-  getEmailVerificationError,
   saveLanguageInLocal
-} from "../constant/Utils";
+} from "../constant/utils/coreConstants.js";
+import { getEmailVerificationError } from "../constant/utils/tenantDownloads.js";
 import useOtpLockout from "../hook/useOtpLockout";
 import logo from "../assets/images/logo.png";
 import { appInfo } from "../constant/appinfo";

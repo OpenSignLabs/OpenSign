@@ -37,6 +37,10 @@ function UserProfile() {
   const [parseAppId] = useState(localStorage.getItem("parseAppId"));
   const [editmode, setEditMode] = useState(false);
   const [name, SetName] = useState(localStorage.getItem("username"));
+  const [email, setEmail] = useState(UserProfile && UserProfile.email);
+  const [originalEmail, setOriginalEmail] = useState(
+    UserProfile && UserProfile.email
+  );
   const [Phone, SetPhone] = useState(UserProfile && UserProfile.phone);
   const [Image, setImage] = useState(localStorage.getItem("profileImg"));
   const [isLoader, setIsLoader] = useState(false);
@@ -49,7 +53,8 @@ function UserProfile() {
   );
   const [isVerifyModal, setIsVerifyModal] = useState(false);
   const [otp, setOtp] = useState("");
-  const otpEmail = Parse.User.current()?.getEmail();
+  const otpEmail =
+    (email || "").toLowerCase().trim() || Parse.User.current()?.getEmail();
   const otpLocked = useOtpLockout(otpEmail);
   const [otpLoader, setOtpLoader] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
@@ -86,6 +91,12 @@ function UserProfile() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    const emailToSave = (email || "").toLowerCase().trim();
+    // The Save control is type="button", so the input type does not validate.
+    if (!emailToSave || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailToSave)) {
+      alert(t("Please Enter valid email"));
+      return;
+    }
     let phn = Phone,
       res = "";
     if (!res) {
@@ -112,8 +123,16 @@ function UserProfile() {
                   Name: res.name,
                   Phone: res?.phone || ""
                 });
-                alert(t("profile-update-alert"));
-                setEditMode(false);
+                if (emailToSave !== (originalEmail || "").toLowerCase().trim()) {
+                  // The new address has to be verified before it is applied.
+                  if (await handleSendOTP(emailToSave)) {
+                    setOtp("");
+                    setIsVerifyModal(true);
+                  }
+                } else {
+                  alert(t("profile-update-alert"));
+                  setEditMode(false);
+                }
                 setIsLoader(false);
                 //navigate("/dashboard/35KBoSgoAK");
               }
@@ -223,7 +242,9 @@ function UserProfile() {
   //`handleVerifyBtn` function is used to send otp on user mail
   const handleVerifyBtn = async () => {
     setOtpLoader(true);
-    if (await handleSendOTP(Parse.User.current().getEmail())) {
+    const targetEmail =
+      (email || "").toLowerCase().trim() || Parse.User.current().getEmail();
+    if (await handleSendOTP(targetEmail)) {
       setOtp("");
       setIsVerifyModal(true);
     }
@@ -237,12 +258,48 @@ function UserProfile() {
     e.preventDefault();
     setOtpLoader(true);
     try {
+      const targetEmail =
+        (email || "").toLowerCase().trim() || Parse.User.current().getEmail();
       const resEmail = await Parse.Cloud.run("verifyemail", {
         otp: otp,
-        email: Parse.User.current().getEmail()
+        email: targetEmail
       });
-      if (resEmail?.message === "Email is verified.") {
+      if (
+        resEmail?.message === "Email is verified." ||
+        resEmail?.message === "Email changed and verified."
+      ) {
+        setEmail(targetEmail);
+        setOriginalEmail(targetEmail);
+        localStorage.setItem("userEmail", targetEmail);
+        try {
+          const userInfo = JSON.parse(
+            localStorage.getItem("UserInformation") || "{}"
+          );
+          userInfo.email = targetEmail;
+          localStorage.setItem("UserInformation", JSON.stringify(userInfo));
+        } catch (e) {
+          // ignore
+        }
+        // Keep the in-memory Parse user and the cached profile in sync, so the
+        // sender address used by new requests is the new one.
+        if (Parse.User.current()) {
+          Parse.User.current().set("email", targetEmail);
+          Parse.User.current().set("username", targetEmail);
+        }
+        try {
+          const extUser = JSON.parse(
+            localStorage.getItem("Extand_Class") || "[]"
+          );
+          if (Array.isArray(extUser) && extUser.length && extUser[0]) {
+            extUser[0].Email = targetEmail;
+            extUser[0].NormalizedEmail = targetEmail;
+            localStorage.setItem("Extand_Class", JSON.stringify(extUser));
+          }
+        } catch (e) {
+          // ignore
+        }
         setIsEmailVerified(true);
+        setEditMode(false);
         alert(t("Email-verified-alert-1"));
       } else if (resEmail?.message === "Email is already verified.") {
         setIsEmailVerified(true);
@@ -260,7 +317,9 @@ function UserProfile() {
   const handleResend = async (e) => {
     e.preventDefault();
     setOtpLoader(true);
-    const sent = await handleSendOTP(Parse.User.current().getEmail());
+    const targetEmail =
+      (email || "").toLowerCase().trim() || Parse.User.current().getEmail();
+    const sent = await handleSendOTP(targetEmail);
     setOtpLoader(false);
     if (sent) {
       setOtp("");
@@ -271,6 +330,7 @@ function UserProfile() {
   const handleCancel = () => {
     setEditMode(false);
     SetName(localStorage.getItem("username"));
+    setEmail(originalEmail);
     SetPhone(UserProfile && UserProfile.phone);
     setImage(localStorage.getItem("profileImg"));
     setCompany(extendUser && extendUser?.[0]?.Company);
@@ -429,6 +489,20 @@ function UserProfile() {
                         />
                       </div>
                     )}
+                    <div className="os-profile-field">
+                      <label htmlFor="profile-email">{t("email")}</label>
+                      {editmode ? (
+                        <input
+                          id="profile-email"
+                          type="email"
+                          value={email}
+                          className="op-input op-input-bordered os-profile-field-input"
+                          onChange={(e) => setEmail(e.target.value)}
+                        />
+                      ) : (
+                        <p className="os-profile-field-value">{email}</p>
+                      )}
+                    </div>
                     <div className="os-profile-field">
                       <label htmlFor="profile-phone">{t("phone")}</label>
                       {editmode ? (

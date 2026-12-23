@@ -1,14 +1,16 @@
-import { isPendingContactBookUser } from './ContactBookSignup.js';
+import { logger } from '../../utils/logger.js';
+import { isPendingContactBookUser } from './ContactBookSignupOtp.js';
 
-const normalizeEmail = email => {
-  const [localPart, domain] = email.split('@');
-  return `${localPart.replace(/\./g, '')}@${domain}`;
-};
+function normalizeEmail(email) {
+  return String(email || '')
+    .toLowerCase()
+    .replace(/\s/g, '');
+}
 
 async function saveUser(userDetails, requestUser) {
-  const normalizedEmail = normalizeEmail(userDetails.email.toLowerCase().replace(/\s/g, ''));
+  const normalizedEmail = normalizeEmail(userDetails.email);
   const userQuery = new Parse.Query(Parse.User);
-  userQuery.equalTo('username', userDetails.email.toLowerCase().replace(/\s/g, ''));
+  userQuery.equalTo('username', normalizedEmail);
   const userRes = await userQuery.first({ useMasterKey: true });
 
   if (userRes) {
@@ -22,9 +24,9 @@ async function saveUser(userDetails, requestUser) {
     return { id: userRes.id, sessionToken: requestUser.getSessionToken() };
   } else {
     const user = new Parse.User();
-    user.set('username', userDetails.email);
+    user.set('username', normalizedEmail);
     user.set('password', userDetails.password);
-    user.set('email', userDetails?.email?.toLowerCase()?.replace(/\s/g, ''));
+    user.set('email', normalizedEmail);
     user.set('normalizedEmail', normalizedEmail);
 
     if (userDetails?.phone) {
@@ -33,7 +35,7 @@ async function saveUser(userDetails, requestUser) {
     user.set('name', userDetails.name);
 
     const res = await user.signUp();
-    // console.log("res ", res);
+    // logger.info("res ", res);
     return { id: res.id, sessionToken: res.getSessionToken() };
   }
 }
@@ -47,15 +49,26 @@ export default async function usersignup(request) {
     contactBookUser = await userQuery.first({ useMasterKey: true });
   }
   const isContactBookSignup = contactBookUser && (await isPendingContactBookUser(contactBookUser));
+  let isGoogleAuthenticated = false;
+  if (request.user) {
+    const authenticatedUserQuery = new Parse.Query(Parse.User);
+    const authenticatedUser = await authenticatedUserQuery.get(request.user.id, {
+      useMasterKey: true,
+    });
+    isGoogleAuthenticated = Boolean(authenticatedUser.get('authData')?.google);
+  }
   if (isContactBookSignup) {
+    const verifiedAt = request.user?.get('contactBookSignupOtpVerifiedAt');
     if (
       !request.user ||
       request.user.id !== contactBookUser.id ||
-      request.user.get('email')?.toLowerCase().replace(/\s/g, '') !== email
+      (!isGoogleAuthenticated &&
+        (!verifiedAt || Date.now() - new Date(verifiedAt).getTime() > 15 * 60 * 1000)) ||
+      request.user.get('email') !== email
     ) {
       throw new Parse.Error(
         Parse.Error.OPERATION_FORBIDDEN,
-        'An authenticated session for this contact book account is required.'
+        'Verify your email before completing registration.'
       );
     }
   }
@@ -72,7 +85,7 @@ export default async function usersignup(request) {
     if (extUser) {
       return { message: 'User already exist' };
     } else {
-      // console.log("role ", role);
+      // logger.info("role ", role);
       const partnerCls = Parse.Object.extend('partners_Tenant');
       const partnerQuery = new partnerCls();
       partnerQuery.set('UserId', {
@@ -108,7 +121,7 @@ export default async function usersignup(request) {
         partnerQuery.set('Address', userDetails.address);
       }
       const tenantRes = await partnerQuery.save(null, { useMasterKey: true });
-      // console.log("tenantRes ", tenantRes);
+      // logger.info('tenantRes ', tenantRes);
       const newObj = new Parse.Object('contracts_Users');
       newObj.set('UserId', {
         __type: 'Pointer',
@@ -140,6 +153,6 @@ export default async function usersignup(request) {
       return { message: 'User sign up', sessionToken: user.sessionToken };
     }
   } catch (err) {
-    console.log('Err ', err);
+    logger.info('Err ', err);
   }
 }
