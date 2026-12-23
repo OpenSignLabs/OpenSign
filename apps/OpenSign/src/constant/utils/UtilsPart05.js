@@ -86,7 +86,8 @@ export const signPdfFun = async (
   signerObjectId,
   objectId,
   widgets,
-  activity
+  activity,
+  notifyNextSigner = false
 ) => {
   if (!base64Url) {
     return { status: "error", message: "No PDF data to sign." };
@@ -116,7 +117,8 @@ export const signPdfFun = async (
       userId: signerObjectId,
       isCustomCompletionMail: isCustomCompletionMail,
       signature: normalized.suffix, // qes: will be empty string for QES
-      activity: activity || "Signed"
+      activity: activity || "Signed",
+      ...(notifyNextSigner === true ? { notifyNextSigner: true } : {})
     };
     const resSignPdf = await Parse.Cloud.run("signPdf", params);
     if (resSignPdf) {

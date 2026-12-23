@@ -103,6 +103,21 @@ describe("signPdfFun", () => {
     );
   });
 
+  it("forwards notifyNextSigner only when explicitly enabled", async () => {
+    getTenantDetails.mockResolvedValue({});
+    Parse.Cloud.run.mockResolvedValue({ objectId: "signed-next" });
+    await signPdfFun("base64pdf", "d1", "s1", "o1", [], "Signed", true);
+    expect(Parse.Cloud.run).toHaveBeenCalledWith(
+      "signPdf",
+      expect.objectContaining({ notifyNextSigner: true })
+    );
+
+    Parse.Cloud.run.mockClear();
+    await signPdfFun("base64pdf", "d1", "s1", "o1", [], "Signed", false);
+    const secondPayload = Parse.Cloud.run.mock.calls[0][1];
+    expect("notifyNextSigner" in secondPayload).toBe(false);
+  });
+
   it("converts an https signature to a resized suffix payload", async () => {
     getTenantDetails.mockResolvedValue({});
     fetchImageBase64.mockResolvedValue("data:image/png;base64,AAA");

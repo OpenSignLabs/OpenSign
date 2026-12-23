@@ -26,6 +26,9 @@ export const flattenPdf = async (pdfFile) => {
       ? pdfDoc.context.lookupMaybe(acroFormEntry, PDFDict)
       : pdfDoc.context.lookup(acroFormEntry);
     if (acroForm) {
+      if (acroForm.get(PDFName.of("XFA"))) {
+        return await pdfDoc.save({ useObjectStreams: false });
+      }
       const sigFlags = acroForm.get(PDFName.of("SigFlags"));
       if (sigFlags && Number(sigFlags) > 0) {
         return inputBytes;
@@ -51,6 +54,9 @@ export const flattenPdf = async (pdfFile) => {
       ? pdfDoc.context.lookupMaybe(acroFormEntry)
       : pdfDoc.context.lookup(acroFormEntry);
     if (acroForm) {
+      if (acroForm.get(PDFName.of("XFA"))) {
+        return await pdfDoc.save({ useObjectStreams: false });
+      }
       const sigFlags = acroForm.get(PDFName.of("SigFlags"));
       if (sigFlags && Number(sigFlags) > 0) {
         return pdfFile;

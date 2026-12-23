@@ -243,7 +243,7 @@ export const addPreferenceOpt = (owner, type, role, isSignyourself) => {
       const isReadOnly = widget?.isReadOnly || false;
       const isPrefill = role && role === "prefill";
       const format =
-        widget?.format || selectFormat(owner?.DateFormat) || "MM/DD/YYYY";
+        widget?.format || selectFormat(owner?.DateFormat) || "MM/dd/yyyy";
       const prefillDate = new Date();
       const response = isPrefill
         ? formatDate({ date: prefillDate, format: format })
@@ -253,7 +253,7 @@ export const addPreferenceOpt = (owner, type, role, isSignyourself) => {
       return {
         response: response,
         ...option,
-        format: widget?.format || "MM/dd/yyyy"
+        format
       };
     }
     default:

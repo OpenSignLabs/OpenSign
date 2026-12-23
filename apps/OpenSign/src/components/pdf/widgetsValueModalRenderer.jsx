@@ -24,6 +24,7 @@ export function createWidgetTypeRenderer(context) {
     handleOnchangeTextBox, textInputcls, handleValidation, cellsWidget,
     handleCellsInput, hint, getDropdownText, startDate, months, getMonth, years,
     getYear, handleOnDateChange, selectDate, setSelectDate, handleSaveDate,
+    selectedDateFormat,
     widgetTypeTranslation, radioButtonWidget, handleRadioCheck, handleCheckRadio,
     textWidget, drawWidget, props, ExampleCustomInput
   } = context;
@@ -266,16 +267,12 @@ export function createWidgetTypeRenderer(context) {
                     { name: "flip", options: { padding: 12 } }
               ]}
                   customInput={<ExampleCustomInput />}
-                  dateFormat={
-                    selectDate?.format ||
-                    currWidgetsDetails?.options?.validation?.format ||
-                    "MM/dd/yyyy"
-                  }
+                  dateFormat={selectDate?.format || selectedDateFormat}
                 />
               </div>
               {/* Format */}
               <span className="mt-1 text-gray-300 uppercase">
-                {currWidgetsDetails?.options?.validation?.format}
+                {selectDate?.format || selectedDateFormat}
               </span>
             </div>
             {/* hint */}

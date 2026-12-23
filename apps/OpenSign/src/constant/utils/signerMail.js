@@ -39,10 +39,13 @@ export const sendEmailToSigners = async (
   for (let i = 0; i < signerMail.length; i++) {
     try {
       let url = `${localStorage.getItem("baseUrl")}functions/sendmailv3`;
+      const authHeader = {
+        "X-Parse-Session-Token": localStorage.getItem("accesstoken")
+      };
       const headers = {
         "Content-Type": "application/json",
         "X-Parse-Application-Id": localStorage.getItem("parseAppId"),
-        sessionToken: localStorage.getItem("accesstoken")
+        ...authHeader
       };
       const objectId = signerMail[i].objectId;
       const hostUrl = window.location.origin;
@@ -132,6 +135,7 @@ export const sendEmailToSigners = async (
       const defaultTemplate = mailTemplate(mailparam);
       let params = {
         extUserId: owner?.objectId,
+        documentId: pdfDetails?.[0]?.objectId,
         recipient: signerMail[i].Email,
         subject: replaceVar?.subject
           ? replaceVar?.subject

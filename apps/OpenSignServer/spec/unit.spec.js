@@ -1,4 +1,7 @@
+import Parse from 'parse/node';
 import { stripHtml } from '../Utils.js';
+import { projectDocumentResponse } from '../cloud/parsefunction/getDocumentResponse.js';
+import sendmailv3 from '../cloud/parsefunction/sendMailv3.js';
 import {
   ADMIN_ROLES,
   ORG_ADMIN_ROLES,
@@ -63,6 +66,43 @@ describe('admin roles', () => {
     expect(ORG_ADMIN_ROLES).toContain('contracts_OrgAdmin');
     expect(ALL_ADMIN_ROLES.length).toBe(
       ADMIN_ROLES.length + ORG_ADMIN_ROLES.length
+    );
+  });
+});
+
+describe('projectDocumentResponse WidgetPreferences', () => {
+  it('projects only date widget preference fields on ExtUserPtr', () => {
+    const out = projectDocumentResponse({
+      objectId: 'doc1',
+      ExtUserPtr: {
+        objectId: 'ext1',
+        WidgetPreferences: [
+          { type: 'date', format: 'dd.MM.yyyy', isReadOnly: true, secret: 'drop' },
+          { type: 'signature', color: 'blue' },
+        ],
+      },
+    });
+    expect(out.ExtUserPtr.WidgetPreferences).toEqual([
+      { type: 'date', format: 'dd.MM.yyyy', isReadOnly: true },
+    ]);
+  });
+});
+
+describe('sendmailv3 authentication guard', () => {
+  beforeEach(() => {
+    globalThis.Parse = Parse;
+  });
+
+  afterEach(() => {
+    delete globalThis.Parse;
+  });
+
+  it('rejects unauthenticated callers with OPERATION_FORBIDDEN', async () => {
+    await expectAsync(sendmailv3({ params: {} })).toBeRejectedWith(
+      jasmine.objectContaining({
+        code: Parse.Error.OPERATION_FORBIDDEN,
+        message: 'Authentication is required to send mail.',
+      })
     );
   });
 });

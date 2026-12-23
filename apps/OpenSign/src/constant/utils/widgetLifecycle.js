@@ -83,20 +83,32 @@ export const getDefaultDate = (dateStr, format) => {
 
 export const getDefaultFormat = (dateFormat) => dateFormat || "MM/dd/yyyy";
 
-export const handleBackground = (data, isNeedSign, uniqueId) => {
-  if (data) {
-    if (isNeedSign) {
-      if (data?.Id === uniqueId) {
-        return data?.blockColor + "b0";
-      } else {
-        return "#dedddc";
-      }
-    } else {
-      return data?.blockColor + "b0";
-    }
-  } else {
-    return "rgba(203, 233, 237, 0.69)";
+const widgetBackgroundOpacity = "60";
+const selfSigningWidgetBackgroundOpacity = widgetBackgroundOpacity;
+const defaultWidgetBackground = "rgba(203, 233, 237, 0.2)";
+const selfSigningDefaultWidgetBackground = defaultWidgetBackground;
+
+export const getWidgetBackground = (data, isSelfSigning = false) => {
+  if (data?.blockColor) {
+    return `${data.blockColor}${isSelfSigning ? selfSigningWidgetBackgroundOpacity : widgetBackgroundOpacity}`;
   }
+
+  return isSelfSigning
+    ? selfSigningDefaultWidgetBackground
+    : defaultWidgetBackground;
+};
+
+export const handleBackground = (
+  data,
+  isNeedSign,
+  uniqueId,
+  isSelfSigning = false
+) => {
+  if (data && isNeedSign && data?.Id !== uniqueId) {
+    return getWidgetBackground(data);
+  }
+
+  return getWidgetBackground(data, isSelfSigning);
 };
 
 export function getBase64MimeType(base64) {

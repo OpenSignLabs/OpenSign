@@ -20,6 +20,9 @@ export function renderField(type, context) {
     textRef,
     inlineError,
     textWidgetStyle,
+    textFieldStyle,
+    textFieldBackground,
+    isSigning,
     formatWidgetName,
     handleInlineTextChange,
     persistInlineValue,
@@ -38,7 +41,7 @@ export function renderField(type, context) {
           style={{
             fontSize: fontSize,
             color: fontColor,
-            background: isReadOnly ? props.data?.blockColor : "white",
+            background: textFieldBackground,
             pointerEvents: canEditInline ? "auto" : "none",
             WebkitTextSecurity: props.pos?.options?.isMasked ? "disc" : "none"
           }}
@@ -52,7 +55,7 @@ export function renderField(type, context) {
           cols="50"
         />
       ) : (
-        <div style={textWidgetStyle} className="select-none-cls">
+        <div style={textFieldStyle} className="select-none-cls">
           <span className="ml-0.5">{formatWidgetName()}</span>
         </div>
       );
@@ -109,6 +112,7 @@ export function renderField(type, context) {
           fontSize={fontSize}
           fontColor={fontColor}
           hint={formatWidgetName()}
+          backgroundColor={isSigning ? textFieldBackground : undefined}
           onCellCountChange={handleCellResize}
         />
       );

@@ -7,6 +7,7 @@ import {
   isBase64,
   changeDateToMomentFormat
 } from "../../constant/Utils";
+import { getWidgetBackground } from "../../constant/utils/widgetLifecycle.js";
 import "react-datepicker/dist/react-datepicker.css";
 import "../../styles/signature.css";
 import { useTranslation } from "react-i18next";
@@ -34,14 +35,36 @@ function PlaceholderType(props) {
   const defaultData = props?.pos?.options?.defaultValue;
   const response = props?.pos?.options?.response;
   const type = props?.pos?.type;
+  const isActiveSigner =
+    props.isActiveSigner ??
+    (props.signerObjId != null &&
+      props.data?.signerObjId != null &&
+      String(props.data.signerObjId) === String(props.signerObjId));
   const iswidgetEnable =
     props.isSignYourself ||
     ((props.isSelfSign || props.isNeedSign) &&
-      props.data?.signerObjId === props.signerObjId);
+      (props.isNeedSign
+        ? isActiveSigner
+        : props.data?.signerObjId === props.signerObjId));
   const isReadOnly =
     props?.data?.Role !== "prefill" &&
     (props.pos.options?.isReadOnly ||
-      props.data?.signerObjId !== props.signerObjId);
+      (props.isNeedSign
+        ? !isActiveSigner
+        : props.data?.signerObjId !== props.signerObjId));
+  const isSigning =
+    props.isNeedSign || props.isSignYourself || props.isSelfSign;
+  const isSelfSigningFlow =
+    props.isSignYourself || (props.isSelfSign && !props.isNeedSign);
+  const signingWidgetBackground = getWidgetBackground(
+    props?.data,
+    isSelfSigningFlow
+  );
+  const textFieldBackground = isSigning
+    ? signingWidgetBackground
+    : isReadOnly
+      ? props.data?.blockColor
+      : "white";
   // In-field editing: the signer edits their own widgets, and the authoring
   // flows edit placeholders directly on the page.
   const isOwnWidget =
@@ -76,6 +99,10 @@ function PlaceholderType(props) {
     width: "100%",
     display: "flex",
     height: "100%"
+  };
+  const textFieldStyle = {
+    ...textWidgetStyle,
+    ...(isSigning ? { background: textFieldBackground } : {})
   };
   useEffect(() => {
     if (!props?.isPrefillModal) {
@@ -286,6 +313,9 @@ function PlaceholderType(props) {
     textRef,
     inlineError,
     textWidgetStyle,
+    textFieldStyle,
+    textFieldBackground,
+    isSigning,
     handleInlineTextChange,
     persistInlineValue,
     t,

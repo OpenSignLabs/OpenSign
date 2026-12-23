@@ -1,4 +1,4 @@
-import { PDFDocument } from 'pdf-lib';
+import { PDFDocument, PDFName } from 'pdf-lib';
 import {
   MAX_DESCRIPTION_LENGTH,
   MAX_NAME_LENGTH,
@@ -139,6 +139,21 @@ describe('Utils facade contract', () => {
     const flat = await flattenPdf(bytes);
     const reloaded = await PDFDocument.load(flat);
     expect(reloaded.getForm().getFields().length).toBe(0);
+  });
+
+  it('preserves XFA forms without stripping fields', async () => {
+    const doc = await PDFDocument.create();
+    doc.addPage([300, 200]);
+    const xfaStream = doc.context.flateStream('<xdp/>');
+    const xfaRef = doc.context.register(xfaStream);
+    const acroForm = doc.context.obj({ XFA: xfaRef, Fields: [] });
+    doc.catalog.set(PDFName.of('AcroForm'), doc.context.register(acroForm));
+    const bytes = await doc.save();
+
+    const flat = await flattenPdf(bytes);
+    const reloaded = await PDFDocument.load(flat);
+    const reloadedAcroForm = reloaded.context.lookup(reloaded.catalog.get(PDFName.of('AcroForm')));
+    expect(reloadedAcroForm.get(PDFName.of('XFA'))).toBeDefined();
   });
 
   it('normalizes non-prefill placeholders without network calls', async () => {

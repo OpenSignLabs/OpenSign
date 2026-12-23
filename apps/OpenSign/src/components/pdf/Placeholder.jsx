@@ -19,7 +19,6 @@ import {
   months,
   years,
   getDefaultDate,
-  getDefaultFormat,
   handleBackground,
   isEmptyValue
 } from "../../constant/Utils";
@@ -27,7 +26,7 @@ import PlaceholderType from "./PlaceholderType";
 import moment from "moment";
 import "../../styles/opensigndrive.css";
 import { useTranslation } from "react-i18next";
-import { useDispatch } from "react-redux";
+import { useDispatch, useSelector } from "react-redux";
 import { setIsShowModal } from "../../redux/reducers/widgetSlice";
 import { themeColor } from "../../constant/const";
 import { useGuidelinesContext } from "../../context/GuidelinesContext";
@@ -54,7 +53,18 @@ DatePickerCustomInput.displayName = "DatePickerCustomInput";
 function Placeholder(props) {
   const { t } = useTranslation();
   const dispatch = useDispatch();
+  const { userInfo } = useSelector((state) => state.user);
   const { showGuidelines } = useGuidelinesContext();
+  const extUser = JSON.parse(localStorage.getItem("Extand_Class") || "[]")?.[0];
+  const documentOwner = props.pdfDetails?.[0]?.ExtUserPtr;
+  const dateWidgetPreference =
+    documentOwner?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    userInfo?.WidgetPreferences?.find((widget) => widget.type === "date") ||
+    extUser?.WidgetPreferences?.find((widget) => widget.type === "date");
+  const preferredDateFormat = dateWidgetPreference?.format || "MM/dd/yyyy";
+  const widgetFormat =
+    props.pos?.options?.validation?.format || preferredDateFormat;
+  const dateFieldFormat = widgetFormat;
   const statusArr = ["Required", "Optional"];
   const widgetData =
     props.pos?.options?.defaultValue || props.pos?.options?.response;
@@ -73,16 +83,29 @@ function Placeholder(props) {
     props.pos?.options?.response === "today" ? true : false
   );
   const selectedFormatIndex = dateFormatList?.findIndex(
-    (item) =>
-      item.format === selectDate?.format ||
-      item?.format === props.pos?.options?.validation?.format
+    (item) => item.format === selectDate?.format
   );
 
   const isSelfSign = props.isSignYourself || props.isSelfSign;
+  const isSelfSigningFlow =
+    props.isSignYourself || (props.isSelfSign && !props.isNeedSign);
+  const hasActiveSignerObjectId =
+    props.signerObjId != null && props.signerObjId !== "";
+  const isActiveSignerWidget = Boolean(
+    props.data?.Role !== "prefill" &&
+      props.data &&
+      (hasActiveSignerObjectId
+        ? props.data.signerObjId != null &&
+          String(props.data.signerObjId) === String(props.signerObjId)
+        : props.uniqueId != null &&
+          String(props.data.Id) === String(props.uniqueId))
+  );
+  const isDisabledSignerWidget =
+    props.isNeedSign && props.data && !isActiveSignerWidget;
   const startDate = props?.pos?.options?.response
     ? getDefaultDate(
         props?.pos?.options?.response,
-        props.pos?.options?.validation?.format
+        dateFieldFormat
       )
     : "";
   useEffect(() => {
@@ -97,7 +120,7 @@ function Placeholder(props) {
       const isDateChange = true;
       const dateObj = {
         date: startDate,
-        format: getDefaultFormat(props.pos?.options?.validation?.format)
+        format: dateFieldFormat
       };
       handleSaveDate(dateObj, isDateChange); //function to save date and format in local array
     }
@@ -765,8 +788,23 @@ function Placeholder(props) {
   const widgetBackground = handleBackground(
     props?.data,
     props?.isNeedSign,
-    props?.uniqueId
+    props?.uniqueId,
+    isSelfSigningFlow
   );
+  const textWidgetTypesWithOwnBackground = [
+    textInputWidget,
+    cellsWidget,
+    textWidget,
+    "name",
+    "company",
+    "job title",
+    "email"
+  ];
+  const hasOwnTextWidgetBackground = textWidgetTypesWithOwnBackground.includes(
+    props.pos.type
+  );
+  const isSigning =
+    props.isNeedSign || props.isSignYourself || props.isSelfSign;
   const selectionTranslate = props.isAreaSelected
     ? "var(--widget-selection-translate, none)"
     : undefined;
@@ -823,6 +861,15 @@ function Placeholder(props) {
   };
   const resetDateFormState = () => {
     const isTodayDate = props.pos?.options?.response === "today";
+    const response = props.pos?.options?.response || "";
+    const parsedDate =
+      response && response !== "today" && dateFieldFormat !== widgetFormat
+        ? getDefaultDate(response, widgetFormat) || new Date(response)
+        : null;
+    const date =
+      parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? moment(parsedDate).format(changeDateToMomentFormat(dateFieldFormat))
+        : response;
     setFormdata({
       status: props?.pos?.options?.status || "required",
       isReadOnly: props?.pos?.options?.isReadOnly || false,
@@ -831,8 +878,8 @@ function Placeholder(props) {
     });
     setIsToday(isTodayDate);
     setSelectDate({
-      date: isTodayDate ? "" : props.pos?.options?.response || "",
-      format: props.pos?.options?.validation?.format || "MM/dd/yyyy"
+      date: isTodayDate ? "" : date,
+      format: dateFieldFormat
     });
   };
 
@@ -958,13 +1005,18 @@ function Placeholder(props) {
           }}
           bounds="parent"
           cancel="input, select, textarea, button, label, option"
-          className="signYourselfBlock"
+          className={`signYourselfBlock ${
+            isDisabledSignerWidget ? "opacity-40 grayscale" : ""
+          }`}
+          aria-disabled={isDisabledSignerWidget || undefined}
+          data-signer-disabled={isDisabledSignerWidget || undefined}
           style={{
-            border: "1.5px solid #007bff",
+            border: `1.5px solid ${isDisabledSignerWidget ? "#9ca3af" : "#007bff"}`,
             outline: props.isAreaSelected ? "2px solid #6b7280" : undefined,
             translate: selectionTranslate,
             borderRadius: "2px",
-            cursor: getCursor(),
+            cursor: isDisabledSignerWidget ? "not-allowed" : getCursor(),
+            pointerEvents: isDisabledSignerWidget ? "none" : undefined,
             zIndex:
               props.pos.key === props?.currWidgetsDetails?.key
                 ? props.pos.type === "date"
@@ -973,12 +1025,12 @@ function Placeholder(props) {
                 : props?.pos?.zIndex
                   ? props.pos.zIndex
                   : "5",
-            opacity:
-              props.isNeedSign && props.data?.Id !== props?.uniqueId && "0.4",
             background:
               props?.data?.Role === "prefill"
                 ? "transparent"
-                : widgetBackground
+                : isSigning && hasOwnTextWidgetBackground
+                  ? "transparent"
+                  : widgetBackground
           }}
           onDrag={(_, d) => {
             props?.handleTabDrag?.(props.pos.key);
@@ -1152,6 +1204,7 @@ function Placeholder(props) {
               calculateFontsize={props.calculateFontsize}
               pdfDetails={props?.pdfDetails && props?.pdfDetails[0]}
               isNeedSign={props.isNeedSign}
+              isActiveSigner={isActiveSignerWidget}
               isAllowModify={
                 props.isShowBorder ||
                 (props?.isAlllowModify &&

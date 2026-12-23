@@ -9,6 +9,8 @@ function renderInlineText(context, cols) {
     canEditInline,
     iswidgetEnable,
     textWidgetStyle,
+    textFieldStyle,
+    textFieldBackground,
     formatWidgetName,
     widgetValue,
     textWidgetCls,
@@ -21,7 +23,7 @@ function renderInlineText(context, cols) {
   } = context;
   if (!canEditInline && !iswidgetEnable) {
     return (
-      <div style={textWidgetStyle} className="select-none-cls">
+      <div style={textFieldStyle} className="select-none-cls">
         <span className="ml-0.5">{formatWidgetName()}</span>
       </div>
     );
@@ -35,7 +37,7 @@ function renderInlineText(context, cols) {
       style={{
         fontSize,
         color: fontColor,
-        background: isReadOnly ? props.data?.blockColor : "white",
+        background: textFieldBackground,
         pointerEvents: canEditInline ? "auto" : "none",
         WebkitTextSecurity: props.pos?.options?.isMasked ? "disc" : "none"
       }}
@@ -63,6 +65,7 @@ export function renderText(type, context) {
     textRef,
     inlineError,
     textWidgetStyle,
+    textFieldBackground,
     setwidgetValue,
     persistInlineValue,
     formatWidgetName,
@@ -93,7 +96,7 @@ export function renderText(type, context) {
             fontSize: fontSize,
             lineHeight: 1.25,
             color: fontColor,
-            background: "white",
+            background: textFieldBackground,
             pointerEvents: canEditInline ? "auto" : "none",
             WebkitTextSecurity: props.pos?.options?.isMasked ? "disc" : "none"
           }}
@@ -161,7 +164,7 @@ export function renderText(type, context) {
             fontSize: fontSize,
             lineHeight: 1.25,
             color: fontColor,
-            background: "white",
+            background: textFieldBackground,
             pointerEvents: canEditInline ? "auto" : "none",
             WebkitTextSecurity: props.pos?.options?.isMasked ? "disc" : "none"
           }}
