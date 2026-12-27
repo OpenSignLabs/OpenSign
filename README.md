@@ -33,7 +33,7 @@
 
 1. [Introduction](#introduction)
 2. [Features](#features)
-3. [Installation](#installation)
+3. [Deploy](#deploy)
 4. [Usage](#usage)
 5. [Contribution Guidelines](#contribution-guidelines)
 6. [License](#license)
@@ -323,4 +323,3 @@ We would like to thank all our contributors and users for their support and feed
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
 This project is tested with BrowserStack.
-
