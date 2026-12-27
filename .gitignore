@@ -1,4 +1,10 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
+# IDE
+.vscode
+.idea
+
+# OS
+.DS_Store
 
 # dependencies
 /node_modules
@@ -13,7 +19,6 @@
 
 # misc
 .env
-.DS_Store
 .env.local
 .env.development.local
 .env.test.local
