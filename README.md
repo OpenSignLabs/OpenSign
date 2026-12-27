@@ -33,7 +33,7 @@
 
 1. [Introduction](#introduction)
 2. [Features](#features)
-3. [Installation](#installation)
+3. [Deploy](#deploy)
 4. [Usage](#usage)
 5. [Contribution Guidelines](#contribution-guidelines)
 6. [License](#license)
@@ -44,7 +44,7 @@ Please star ⭐ the repo to support us! 😀
 
 ### Introduction
 
-Welcome to OpenSign, the premier open source docusign alternative - document e-signing solution designed to provide a secure, reliable and free alternative to commercial esign platforms like DocuSign, PandaDoc, SignNow, Adobe Sign, Smartwaiver, SignRequest, HelloSign & Zoho sign. Our mission is to democratize the document signing process, making it accessible and straightforward for everyone.
+Welcome to OpenSign, the premier open source Docusign alternative - document e-signing solution designed to provide a secure, reliable and free alternative to commercial e-sign platforms like DocuSign, PandaDoc, SignNow, Adobe Sign, Smartwaiver, SignRequest, HelloSign & Zoho sign. Our mission is to democratize the document signing process, making it accessible and straightforward for everyone.
 
 ---
 
@@ -222,19 +222,19 @@ Welcome to OpenSign, the premier open source docusign alternative - document e-s
 
 ### Deploy
 
-Note: The default MongoDB instance used in deployment is not persistant and will be cleared on every restart. To retain your data, configure and supply your own MongoDB connection URL.
+Note: The default MongoDB instance used in deployment is not persistent and will be cleared on every restart. To retain your data, configure and supply your own MongoDB connection URL.
 
 #### DigitalOcean
 [![Deploy on DigitalOcean](https://www.deploytodo.com/do-btn-blue.svg)](https://cloud.digitalocean.com/apps/new?repo=https://github.com/OpenSignLabs/Deploy-OpenSign-to-Digital-Ocean/tree/main&refcode=30db1c901ab0)
 
 #### Docker
-The simplest way to install OpenSign on your own server is using official docker images by running the following command -
+The simplest way to install OpenSign on your own server is using official docker images by running the following command.
 
-**Command for linux/MacOS**
+**Command for linux/macOS**
 ``` 
 export HOST_URL=https://opensign.yourdomain.com && curl --remote-name-all https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/docker-compose.yml https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/Caddyfile https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/.env.local_dev && mv .env.local_dev .env.prod && docker compose up --force-recreate
 ```
-**Command for Windows (Powershell)**
+**Command for Windows (PowerShell)**
 ```
 $env:HOST_URL="https://opensign.yourdomain.com"; Invoke-WebRequest -Uri https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/docker-compose.yml -OutFile docker-compose.yml; Invoke-WebRequest -Uri https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/Caddyfile -OutFile Caddyfile; Invoke-WebRequest -Uri https://raw.githubusercontent.com/OpenSignLabs/OpenSign/main/.env.local_dev -OutFile .env.local_dev; Rename-Item -Path .env.local_dev -NewName .env.prod; docker compose up --force-recreate
 ```
@@ -323,4 +323,3 @@ We would like to thank all our contributors and users for their support and feed
 <!-- ALL-CONTRIBUTORS-LIST:END -->
 
 This project is tested with BrowserStack.
-
