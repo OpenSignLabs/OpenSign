@@ -1,3 +1,5 @@
+import { randomBytes } from 'node:crypto';
+
 async function ContactbookAftersave(request) {
   /* In beforesave or aftersave if you want to check if an object is being inserted or updated 
     you can check as follows */
@@ -30,7 +32,7 @@ async function ContactbookAftersave(request) {
         _user.set('name', Name);
         _user.set('username', Email);
         _user.set('email', Email);
-        _user.set('password', Email);
+        _user.set('password', randomBytes(32).toString('hex'));
         if (Email) {
           _user.set('phone', Phone);
         }
