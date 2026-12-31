@@ -483,7 +483,8 @@
     "red": "rouge",
     "blue": "bleu",
     "black": "noir",
-    "yellow": "jaune"
+    "yellow": "jaune",
+    "white": "blanc"
   },
   "my-initials": "Mes initiales",
   "upload": "Télécharger",

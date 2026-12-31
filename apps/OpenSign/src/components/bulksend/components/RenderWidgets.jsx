@@ -490,7 +490,9 @@ const DrawWidget = ({ widget, isRequired, onChange, showLabel }) => {
             ref={canvasRef}
             penColor={penColor}
             canvasProps={{
-              className: `prefillCanvas ${canavasTheme} rounded-[10px]`
+              className: `prefillCanvas ${canavasTheme} rounded-[10px]${
+                penColor === "white" ? " white-pen-canvas" : ""
+              }`
             }}
             onEnd={() => handleSignatureChange()}
             dotSize={1}

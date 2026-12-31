@@ -95,7 +95,7 @@ const Forms = (props) => {
   const [isAdvanceOpt, setIsAdvanceOpt] = useState(false);
   const [bcc, setBcc] = useState([]);
   const [cc, setCc] = useState([]);
-  const pensList = ["blue", "red", "black"];
+  const pensList = ["blue", "red", "black", "white"];
   const [selectedColors, setSelectedColors] = useState(pensList);
 
   const handleStrInput = (e) => {

@@ -18,7 +18,7 @@ const COLOR_CLASS = {
   blue: "text-blue-600",
   red: "text-red-600",
   black: "text-black",
-  white: "text-white"
+  white: "text-white [text-shadow:0_0_1px_#000,0_0_1px_#000]"
 };
 
 const ManageSign = () => {
@@ -30,7 +30,7 @@ const ManageSign = () => {
   const [signature, setSignature] = useState("");
   const [warning, setWarning] = useState(false);
   const [isvalue, setIsValue] = useState(false);
-  const allColor = ["blue", "red", "black"];
+  const allColor = ["blue", "red", "black", "white"];
   const [isLoader, setIsLoader] = useState(true);
   const [isAlert, setIsAlert] = useState({ type: "success", message: "" });
   const [Initials, setInitials] = useState("");
@@ -363,8 +363,9 @@ const ManageSign = () => {
                     ref={canvasRef}
                     penColor={penColor}
                     canvasProps={{
-                      className:
-                        "mysignatureCanvas border-[2px] border-[#888] rounded-box"
+                      className: `mysignatureCanvas border-[2px] border-[#888] rounded-box${
+                        penColor === "white" ? " white-pen-canvas" : ""
+                      }`
                     }}
                     onEnd={() =>
                       handleSignatureChange(canvasRef.current.toDataURL())
@@ -382,7 +383,7 @@ const ManageSign = () => {
                             <i
                               key={key}
                               onClick={() => setPenColor(color)}
-                              className={`${COLOR_CLASS[color] ?? ""} ${selected ? "border-current" : "border-white"} cursor-pointer border-b-[2px] pb-[2px] text-[16px] fa-light fa-pen-nib`}
+                              className={`${COLOR_CLASS[color] ?? ""} ${selected ? (color === "white" ? "border-gray-500" : "border-current") : "border-white"} cursor-pointer border-b-[2px] pb-[2px] text-[16px] fa-light fa-pen-nib`}
                             ></i>
                           );
                         })}
@@ -441,7 +442,9 @@ const ManageSign = () => {
                     ref={initailsRef}
                     penColor={initialPen}
                     canvasProps={{
-                      className: "intialSignature rounded-box"
+                      className: `intialSignature rounded-box${
+                        initialPen === "white" ? " white-pen-canvas" : ""
+                      }`
                     }}
                     onEnd={() => handleInitialsChange()}
                     dotSize={1}
@@ -459,7 +462,7 @@ const ManageSign = () => {
                             <i
                               key={key}
                               onClick={() => setInitialPen(color)}
-                              className={`${COLOR_CLASS[color] ?? ""} ${selected ? "border-current" : "border-white"} cursor-pointer border-b-[2px] pb-[2px] text-[16px] fa-light fa-pen-nib`}
+                              className={`${COLOR_CLASS[color] ?? ""} ${selected ? (color === "white" ? "border-gray-500" : "border-current") : "border-white"} cursor-pointer border-b-[2px] pb-[2px] text-[16px] fa-light fa-pen-nib`}
                             ></i>
                           );
                         })}

@@ -1,13 +1,13 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 
-const ALLOWED_COLORS = ["blue", "red", "black"];
+const ALLOWED_COLORS = ["blue", "red", "black", "white"];
 
 const COLOR_CLASS = {
   blue: "text-blue-600",
   red: "text-red-600",
   black: "text-black",
-  white: "text-white"
+  white: "text-white [text-shadow:0_0_1px_#000,0_0_1px_#000]"
 };
 
 function PenColorComponent({
@@ -52,7 +52,7 @@ function PenColorComponent({
               setPenColor?.(color);
               convertToImg && convertToImg?.(fontSelect, typedSignature, color);
             }}
-            className={`${COLOR_CLASS[color] || "text-base-content"} ${selected ? "border-current" : "border-white"} border-b-[2px] pb-0.5 cursor-pointer ${PEN_SIZE} fa-light fa-pen-nib`}
+            className={`${COLOR_CLASS[color] || "text-base-content"} ${selected ? (color === "white" ? "border-gray-500" : "border-current") : "border-white"} border-b-[2px] pb-0.5 cursor-pointer ${PEN_SIZE} fa-light fa-pen-nib`}
           ></i>
         );
       })}
