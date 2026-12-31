@@ -6653,6 +6653,10 @@ components:
 
             If the field is omitted or provided as an empty/invalid value, the template value is used.
           example: true
+        enable_completion_mail:
+          type: boolean
+          description: "This parameter allows you to specify whether you want a completion email to be sent once the document has been signed by all signers. If the value of this parameter is \"false\", the completion email will not be sent.          \n"
+          example: true  
         email_subject:
           type: string
           description: "Custom mail subject for signature request. Can include the following  {{document_title}} {{sender_name}}, {{sender_mail}}, {{sender_phone}}, {{receiver_name}}, {{receiver_email}}, {{receiver_phone}}, {{expiry_date}}, {{company_name}}, {{signing_url}}, {{note}}."
@@ -7055,6 +7059,10 @@ components:
             **false** - The document creator will not receive an email notification whenever a signer signs the document.
 
             Note: Regardless of this setting, a completion email with the signed document and completion certificate attached is depend on 'send_email' parameter.
+        enable_completion_mail:
+          type: boolean
+          description: "This parameter allows you to specify whether you want a completion email to be sent once the document has been signed by all signers. If the value of this parameter is \"false\", the completion email will not be sent."
+          example: true
         pen_colors:
           type: array
           items:
