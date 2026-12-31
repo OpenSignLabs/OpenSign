@@ -30,6 +30,7 @@ const documentResponseFields = [
   'FileAdapterId',
   'IsMergeCCToPdf',
   'IsSendMail',
+  'EnableCompletionMail',
   'NotifyOnSignatures',
   'OriginIp',
   'SignatureType',

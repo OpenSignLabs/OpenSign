@@ -1,3 +1,5 @@
+import generateSignerPassword from './generateSignerPassword.js';
+
 // `saveRoleContact` is used to save user in contracts_Guest role and create contact
 const saveRoleContact = async contact => {
   const contactQuery = new Parse.Object('contracts_Contactbook');
@@ -222,7 +224,7 @@ export default async function linkContactToDoc(req) {
                 _user.set('name', name);
                 _user.set('username', email);
                 _user.set('email', email);
-                _user.set('password', email);
+                _user.set('password', generateSignerPassword());
                 if (phone) {
                   _user.set('phone', phone);
                 }

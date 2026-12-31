@@ -335,8 +335,7 @@ async function sendMailsaveCertifcate(doc, pfx, isCustomMail, mailProvider, file
   const file = await uploadFile('certificate.pdf', certificatePath);
   const body = { CertificateUrl: file.imageUrl };
   await axios.put(`${docUrl}/${doc.objectId}`, body, { headers });
-  // used in API only
-  if (doc.IsSendMail === false) {
+  if (doc.EnableCompletionMail !== true) {
     console.log("don't send mail");
   } else {
     sendCompletedMail({ isCustomMail, doc, mailProvider, filename });

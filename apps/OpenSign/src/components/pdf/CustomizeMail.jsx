@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import Parse from "parse";
 import ModalUi from "../../primitives/ModalUi";
 import { EmailBody } from "./EmailBody";
 import {
@@ -10,6 +11,8 @@ import {
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router";
 import SendEmailVerification from "./SendEmailVerification";
+import { useSelector } from "react-redux";
+import Tooltip from "../../primitives/Tooltip";
 
 const statusMap = {
   success: "success",
@@ -18,11 +21,74 @@ const statusMap = {
 function CustomizeMail(props) {
   const { t } = useTranslation();
   const navigate = useNavigate();
+  const { userInfo } = useSelector((state) => state.user);
   const [isCustomize, setIsCustomize] = useState(false);
   const [isReset, setIsReset] = useState(false);
   const [isLoader, setIsLoader] = useState(false);
   const [needsVerification, setNeedsVerification] = useState(false);
   const [isEmailVerified, setIsEmailVerified] = useState(false);
+  const [enableCompletionMail, setEnableCompletionMail] = useState(true);
+  const [isLoadingCompletionMail, setIsLoadingCompletionMail] = useState(false);
+  const [isSavingCompletionMail, setIsSavingCompletionMail] = useState(false);
+  const completionMailSaveRef = useRef(Promise.resolve());
+
+  useEffect(() => {
+    if (!props?.isMailModal) return undefined;
+
+    let isMounted = true;
+    setEnableCompletionMail(userInfo?.EnableCompletionMail !== false);
+    if (!props?.documentId) {
+      setIsLoadingCompletionMail(false);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    setIsLoadingCompletionMail(true);
+    contractDocument(props.documentId).then((documentData) => {
+      if (isMounted) {
+        const document = Array.isArray(documentData) ? documentData[0] : null;
+        setEnableCompletionMail(document?.EnableCompletionMail === true);
+      }
+      if (isMounted) setIsLoadingCompletionMail(false);
+    });
+
+    return () => {
+      isMounted = false;
+    };
+  }, [props?.isMailModal, props?.documentId, userInfo?.EnableCompletionMail]);
+
+  const handleCompletionMailChange = async (event) => {
+    const nextValue = event.target.checked;
+    const previousValue = enableCompletionMail;
+    setEnableCompletionMail(nextValue);
+    if (!props?.documentId) return;
+
+    setIsSavingCompletionMail(true);
+    const savePromise = (async () => {
+      try {
+        const document = new Parse.Object("contracts_Document");
+        document.id = props.documentId;
+        document.set("EnableCompletionMail", nextValue);
+        await document.save();
+      } catch (error) {
+        setEnableCompletionMail(previousValue);
+        throw error;
+      } finally {
+        setIsSavingCompletionMail(false);
+      }
+    })();
+    completionMailSaveRef.current = savePromise;
+    try {
+      await savePromise;
+    } catch (error) {
+      alert(error?.message || t("something-went-wrong-mssg"));
+    } finally {
+      if (completionMailSaveRef.current === savePromise) {
+        completionMailSaveRef.current = Promise.resolve();
+      }
+    }
+  };
 
   const handleCloseSendmailModal = () => {
     if (props?.handleClose) {
@@ -36,8 +102,10 @@ function CustomizeMail(props) {
   const handleEmailSendToSigners = async () => {
     setIsLoader(true);
     try {
+      await completionMailSaveRef.current;
       const documentData = await contractDocument(props?.documentId);
       if (documentData && documentData?.length > 0) {
+        documentData[0].EnableCompletionMail = enableCompletionMail;
         documentData[0].IsSendMail = true;
         documentData[0].SendMail = true;
         props?.setDocumentDetails && props?.setDocumentDetails(documentData[0]);
@@ -137,6 +205,37 @@ function CustomizeMail(props) {
                 </p>
               )}
               {!isCustomize && <span>{t("placeholder-alert-3")}</span>}
+              <div className="mt-4 mb-3 flex w-full items-center gap-3 rounded-2xl bg-base-100 py-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
+                    <i
+                      className="fa-light fa-envelope text-xl"
+                      aria-hidden="true"
+                    ></i>
+                  </span>
+                  <div>
+                    <p className="flex items-center gap-1 font-semibold">
+                      {t("send-completion-mail")}
+                      <Tooltip
+                        id="completion-email-help-tooltip"
+                        message={t("completion-email-help")}
+                      />
+                    </p>
+                  </div>
+                </div>
+                <input
+                  type="checkbox"
+                  className="op-toggle shrink-0 checked:[--tglbg:#3368ff] transition-all checked:text-white"
+                  aria-label={t("send-completion-mail")}
+                  checked={enableCompletionMail}
+                  disabled={
+                    isLoadingCompletionMail ||
+                    isSavingCompletionMail ||
+                    isLoader
+                  }
+                  onChange={handleCompletionMailChange}
+                />
+              </div>
               {
                   isCustomize && (
                     <>
@@ -162,7 +261,7 @@ function CustomizeMail(props) {
                 <div className="flex flex-row gap-2">
                   <button
                     onClick={() => handleEmailSendToSigners()}
-                    disabled={isLoader}
+                    disabled={isLoader || isLoadingCompletionMail}
                     className="op-btn op-btn-primary font-[500] text-sm shadow"
                   >
                     {t("send")}

@@ -78,12 +78,37 @@ function PlaceholderType(props) {
   const [selectedCheckbox, setSelectedCheckbox] = useState([]);
   const [imgUrl, setImgUrl] = useState("");
   const [date, setDate] = useState("");
-  const fontSize = props.calculateFont(props.pos.options?.fontSize);
+  const baseFontSize = props.calculateFont(props.pos.options?.fontSize);
+  const isTextAreaWidget = [textWidget, textInputWidget].includes(type);
+  const textAreaHeight = [90, 270].includes(props.pos.options?.rotation)
+    ? props.pos?.Width || defaultWidthHeight(type).width
+    : props.pos?.Height || defaultWidthHeight(type).height;
+  const availableTextAreaHeight = props.calculateFont(textAreaHeight);
+  const parseFontSize = (value, fallback) => {
+    const parsed = Number.parseFloat(value);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
+  };
+  const textLineHeight = 1.5;
+  const resolvedFontSize = isTextAreaWidget
+    ? Math.max(
+        2,
+        Math.min(
+          28,
+          parseFontSize(baseFontSize, 12),
+          parseFontSize(availableTextAreaHeight, 12) / textLineHeight
+        )
+      )
+    : parseFontSize(baseFontSize, 12);
+  const fontSize = isTextAreaWidget ? `${resolvedFontSize}px` : baseFontSize;
+  const textLineHeightPx = `${resolvedFontSize * textLineHeight}px`;
   const fontColor = props.pos.options?.fontColor || "black";
   const textWidgetStyle = {
     fontSize: fontSize,
     color: fontColor,
     fontFamily: "Arial, sans-serif",
+    ...(isTextAreaWidget
+      ? { lineHeight: textLineHeightPx, padding: 0, boxSizing: "border-box" }
+      : {}),
     overflow: "hidden",
     textAlign: "start",
     width: "100%",
@@ -379,7 +404,10 @@ function PlaceholderType(props) {
             fontSize: fontSize,
             color: fontColor,
             background: textFieldBackground,
-            pointerEvents: "none"
+            pointerEvents: "none",
+            lineHeight: textLineHeightPx,
+            padding: 0,
+            boxSizing: "border-box"
           }}
           name="text"
           readOnly
@@ -708,7 +736,10 @@ function PlaceholderType(props) {
             fontFamily: "Arial, sans-serif",
             fontSize: fontSize,
             color: fontColor,
-            background: textFieldBackground
+            background: textFieldBackground,
+            lineHeight: textLineHeightPx,
+            padding: 0,
+            boxSizing: "border-box"
           }}
           className="w-full resize-none overflow-hidden text-base-content item-center outline-none"
         />

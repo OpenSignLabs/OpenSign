@@ -1,7 +1,9 @@
 import { MAX_DESCRIPTION_LENGTH, MAX_NAME_LENGTH, MAX_NOTE_LENGTH } from '../../Utils.js';
 import { setDocumentCount } from '../../utils/CountUtils.js';
+import { initializeCompletionMailPreference } from '../utils/CompletionMailPreference.js';
 
 async function DocumentBeforesave(request) {
+  await initializeCompletionMailPreference(request);
   if (!request.original) {
     const validations = [
       { field: 'Name', max: MAX_NAME_LENGTH },

@@ -31,12 +31,13 @@ const Preferences = () => {
     "OpenSign™";
   const { t } = useTranslation();
   const dispatch = useDispatch();
-  const { isLoader, isTopLoader, alertInfo } = useSelector(
+  const { isLoader, isTopLoader, alertInfo, userInfo } = useSelector(
     (state) => state.user
   );
   const [signatureType, setSignatureType] = useState([]);
   const [errMsg, setErrMsg] = useState("");
   const [isNotifyOnSignatures, setIsNotifyOnSignatures] = useState();
+  const [enableCompletionMail, setEnableCompletionMail] = useState(true);
   const [timezone, setTimezone] = useState(usertimezone);
   const [activeTab, setactiveTab] = useState(0);
   const generaltab = {
@@ -110,6 +111,7 @@ const Preferences = () => {
           ? _getUser?.NotifyOnSignatures
           : true
       );
+      setEnableCompletionMail(_getUser?.EnableCompletionMail !== false);
       setTimezone(_getUser?.Timezone || usertimezone);
       if (tenantSignTypes?.length > 0) {
         const signatureType = _getUser?.SignatureType || signatureTypes;
@@ -204,6 +206,7 @@ const Preferences = () => {
           IsLTVEnabled: isLTVEnabled,
           DownloadFilenameFormat: fileNameFormat,
           UseNameAsSender: useNameAsSender,
+          EnableCompletionMail: enableCompletionMail,
         };
         const updateRes = await Parse.Cloud.run("updatepreferences", params);
         if (updateRes) {
@@ -213,6 +216,7 @@ const Preferences = () => {
             JSON.parse(localStorage.getItem("Extand_Class"))?.[0];
           if (extUser && extUser?.objectId) {
             extUser.NotifyOnSignatures = isNotifyOnSignatures;
+            extUser.EnableCompletionMail = enableCompletionMail;
             extUser.SendinOrder = sendinOrder;
             extUser.IsTourEnabled = isTourEnabled;
             extUser.DateFormat = dateFormat;
@@ -222,6 +226,12 @@ const Preferences = () => {
             const _extUser = JSON.parse(JSON.stringify(extUser));
             localStorage.setItem("Extand_Class", JSON.stringify([_extUser]));
           }
+          dispatch(
+            setUserInfo({
+              ...userInfo,
+              EnableCompletionMail: enableCompletionMail
+            })
+          );
         }
       } catch (err) {
         console.error("Error updating signature type: ", err);
@@ -442,6 +452,51 @@ const Preferences = () => {
                               {t("no")}
                             </label>
                           </div>
+                        </div>
+                      </div>
+
+                      {/* Completion Mail Preference */}
+                      <div className="mb-6">
+                        <label
+                          htmlFor="completion-mail-toggle"
+                          className="text-[14px] mb-[0.7rem] font-medium"
+                        >
+                          {t("completion-email")}
+                        </label>
+                        <a
+                          data-tooltip-id="completion-email-tooltip"
+                          className="ml-1 cursor-help"
+                          aria-label={t("completion-email-help")}
+                        >
+                          <sup>
+                            <i className="fa-light fa-question rounded-full border-[#33bbff] text-[#33bbff] text-[13px] border-[1px] py-[1.5px] px-[4px]"></i>
+                          </sup>
+                        </a>
+                        <ReactTooltip
+                          id="completion-email-tooltip"
+                          className="z-[999]"
+                        >
+                          <div className="max-w-[200px] text-[14px] leading-5 md:max-w-[450px]">
+                            <p className="font-bold text-[12px]">
+                              {t("completion-email")}
+                            </p>
+                            <p className="text-[12px]">
+                              {t("completion-email-help")}
+                            </p>
+                          </div>
+                        </ReactTooltip>
+                        <div className="cursor-pointer relative block items-center mb-0 ml-1">
+                          <input
+                            id="completion-mail-toggle"
+                            type="checkbox"
+                            className="op-toggle checked:[--tglbg:#3368ff] transition-all checked:text-white"
+                            checked={enableCompletionMail}
+                            onChange={() =>
+                              setEnableCompletionMail(
+                                (previousValue) => !previousValue
+                              )
+                            }
+                          />
                         </div>
                       </div>
 

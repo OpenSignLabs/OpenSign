@@ -131,8 +131,16 @@ export const createCustomPositionWidget = ({
     signerPlaceHolder,
     roleName
   );
+  let widgetHeight = height;
   if ([textWidget, textInputWidget].includes(dragTypeValue)) {
-    options.fontSize = getFontSizeForHeight(height);
+    options.fontSize = Math.min(12, getFontSizeForHeight(height));
+    if (options.fontSize < 12) {
+      const renderedFontSize = Math.max(
+        2,
+        Math.min(12, options.fontSize * (containerScale || 1))
+      );
+      widgetHeight = (renderedFontSize * 1.5) / (containerScale || 1);
+    }
   }
   const dropObj = {
     xPosition,
@@ -144,7 +152,7 @@ export const createCustomPositionWidget = ({
     type: dragTypeValue,
     options,
     Width: width,
-    Height: height
+    Height: widgetHeight
   };
   const dropData = [dropObj];
   const placeHolder = { pageNumber, pos: dropData };

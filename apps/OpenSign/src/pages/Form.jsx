@@ -492,6 +492,10 @@ const Forms = (props) => {
           className: "contracts_Users",
           objectId: ExtCls[0].objectId
         });
+        object.set(
+          "EnableCompletionMail",
+          extUserData?.EnableCompletionMail !== false
+        );
         if (extUserData?.UseNameAsSender) {
           const senderName = extUserData?.Name || "";
           const senderMail = extUserData?.Email || "";
