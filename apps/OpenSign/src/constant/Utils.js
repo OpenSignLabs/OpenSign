@@ -1108,6 +1108,10 @@ export const createDocument = async (
       IsTourEnabled: Doc?.IsTourEnabled || false,
       AllowModifications: Doc?.AllowModifications || false,
       TimeToCompleteDays: parseInt(Doc?.TimeToCompleteDays) || 15,
+      EnableCompletionMail:
+        typeof Doc?.EnableCompletionMail === "boolean"
+          ? Doc.EnableCompletionMail
+          : extClass?.[0]?.EnableCompletionMail !== false,
       DocSentAt: { __type: "Date", iso: isoDate },
       ...SignatureType,
       ...NotifyOnSignatures,

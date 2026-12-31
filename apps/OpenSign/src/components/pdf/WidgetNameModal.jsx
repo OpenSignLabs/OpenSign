@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import ModalUi from "../../primitives/ModalUi";
 import "../../styles/AddUser.css";
 import RegexParser from "regex-parser";
@@ -17,6 +17,7 @@ import { useTranslation } from "react-i18next";
 
 const WidgetNameModal = (props) => {
   const { t } = useTranslation();
+  const validationSelectRef = useRef(null);
   const signTypes = props?.signatureType || signatureTypes;
   const [lastSubmittedName, setLastSubmittedName] = useState("");
   const [formdata, setFormdata] = useState({
@@ -51,6 +52,7 @@ const WidgetNameModal = (props) => {
       ].includes(props.defaultdata?.type),
     [type]
   );
+  const fontSizeOptions = fontsizeArr;
 
 
   const handleHintPlaceholder = () => {
@@ -101,8 +103,14 @@ const WidgetNameModal = (props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [props.defaultdata]);
 
+  const closeModal = () => {
+    validationSelectRef.current?.blur();
+    props.handleClose?.();
+  };
+
   const handleSubmit = (e) => {
     e.preventDefault();
+    validationSelectRef.current?.blur();
     if (props.handleData) {
       const widgetNames = widgetNamesArr(
         props.widgetsSource,
@@ -230,7 +238,7 @@ const WidgetNameModal = (props) => {
   return (
     <ModalUi
       isOpen={props.isOpen}
-      handleClose={props.handleClose && props.handleClose}
+      handleClose={closeModal}
       title={isSignOrInitials ? t("signature-setting") : t("widget-info")}
     >
       <form
@@ -443,7 +451,7 @@ const WidgetNameModal = (props) => {
                 }
                 onChange={(e) => props.setFontSize(parseInt(e.target.value))}
               >
-                {fontsizeArr.map((size, ind) => {
+                {fontSizeOptions.map((size, ind) => {
                   return (
                     <option className="text-[13px]" value={size} key={ind}>
                       {size}

@@ -113,6 +113,9 @@ export default async function createDocumentFromApp(request) {
     docCls.set('AllowModifications', AllowModifications);
     docCls.set('AutomaticReminders', AutomaticReminders);
     docCls.set('NotifyOnSignatures', NotifyOnSignatures);
+    if (typeof doc?.EnableCompletionMail === 'boolean') {
+      docCls.set('EnableCompletionMail', doc.EnableCompletionMail);
+    }
 
     if (doc.TimeToCompleteDays !== undefined) {
       docCls.set('TimeToCompleteDays', Number(doc.TimeToCompleteDays));

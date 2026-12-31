@@ -8,8 +8,10 @@ import React, {
 import { Document, Page } from "react-pdf";
 import {
   defaultWidthHeight,
+  drawWidget,
   generateId,
   getContainerScale,
+  handleCopyNextToWidget,
   handleWidgetResize,
   handleSignYourselfWidgetResize,
   isMobile,
@@ -295,9 +297,45 @@ function RenderPdf(props) {
         return;
       }
 
+      const isModifierPressed = event.ctrlKey || event.metaKey;
+      if (event.key?.toLowerCase() === "d" && isModifierPressed) {
+        if (
+          !canCopyWidgets ||
+          document.querySelector('[role="dialog"], dialog[open], .op-modal')
+        )
+          return;
+
+        const selectedKey = props.currWidgetsDetails?.key;
+        const location = selectedKey && findWidget(selectedKey);
+        if (!location || location.widget?.type === "qes") return;
+
+        event.preventDefault();
+        const newId = randomId();
+        const targetPageNumber =
+          location.page?.pageNumber ||
+          props.currWidgetsDetails?.pageNumber ||
+          props.pageNumber;
+        handleCopyNextToWidget(
+          newId,
+          location.widget,
+          widgetPositions,
+          targetPageNumber,
+          setWidgetPositions,
+          props.pdfOriginalWH,
+          location.signer?.Id
+        );
+        if (
+          location.signer?.Role === "prefill" &&
+          location.widget?.options?.response &&
+          ["image", drawWidget].includes(location.widget?.type)
+        ) {
+          copyPrefillImage(location.widget, newId);
+        }
+        return;
+      }
+
       const isPasteEvent = event.type === "paste";
       const isCopyEvent = event.type === "copy";
-      const isModifierPressed = event.ctrlKey || event.metaKey;
       if (!canCopyWidgets && !isPasteEvent && !isCopyEvent) return;
 
       if (isCopyEvent || (!isPasteEvent && event.key?.toLowerCase() === "c")) {
@@ -961,6 +999,9 @@ function RenderPdf(props) {
     if (e.target.closest(".signYourselfBlock")) {
       return;
     }
+    // Prevent the browser from placing a text caret or starting a text
+    // selection at the draw start point on the PDF page.
+    e.preventDefault?.();
 
     // For multi-page: detect which page the pointer is on
     const pageContainer = e.target.closest("[data-page-number]");
@@ -1471,6 +1512,8 @@ function RenderPdf(props) {
             data-pdf-transform-target
             style={{
               cursor: canDrawTextWidget ? "crosshair" : "default",
+              userSelect: canDrawTextWidget ? "none" : undefined,
+              WebkitUserSelect: canDrawTextWidget ? "none" : undefined,
               WebkitTouchCallout: canDrawTextWidget ? "none" : undefined,
               // ✅ top left so content expands into spacer — scroll handles horizontal
               width: props.containerWH?.width,

@@ -286,6 +286,9 @@ async function startBulkSendInBackground(
         IsTourEnabled: x?.IsTourEnabled || false,
         AllowModifications: x?.AllowModifications || false,
         IsSendMail: true,
+        ...(typeof x?.EnableCompletionMail === 'boolean'
+          ? { EnableCompletionMail: x.EnableCompletionMail }
+          : {}),
         ...(x?.SenderName ? { SenderName: x?.SenderName } : {}),
         ...(x?.SenderMail ? { SenderMail: x?.SenderMail } : {}),
         ...(type === 'bulksend' ? { BulkSendToken: generateId(10) } : {}),

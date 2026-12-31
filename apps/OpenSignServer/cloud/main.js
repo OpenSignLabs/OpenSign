@@ -66,6 +66,61 @@ import triggerEvent from './parsefunction/triggerEvent.js';
 import setWidgetPreferences from './parsefunction/setWidgetPreferences.js';
 import createDocumentFromApp from './parsefunction/createDocumentFromApp.js';
 
+const CONTACT_BOOK_PASSWORD_UPDATE_REQUIRED = 'contactBookPasswordUpdateRequired';
+const CONTACT_BOOK_PASSWORD_RESET_SENT_AT = 'contactBookPasswordResetSentAt';
+const CONTACT_BOOK_PASSWORD_HAS_BEEN_UPDATED = 'contactBookPasswordHasBeenUpdated';
+
+// Parse's beforeLogin trigger runs for both Cloud Code and direct REST logins,
+// before Parse Server creates a session token.
+Parse.Cloud.beforeLogin(async request => {
+  const user = request.object || request.user;
+  if (!user?.id) return;
+
+  const internalLoginSecret =
+    process.env.INTERNAL_LOGIN_CONTEXT_SECRET || process.env.MASTER_KEY || '';
+  const isInternalLogin =
+    Boolean(internalLoginSecret) && request.context?.opensignInternalLogin === internalLoginSecret;
+
+  // Only server-authenticated credential checks may pass this gate.
+  if (user.get(CONTACT_BOOK_PASSWORD_UPDATE_REQUIRED) && !isInternalLogin) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'A password update is required before this account can sign in.'
+    );
+  }
+
+  if (isInternalLogin) return;
+
+  const contactQuery = new Parse.Query('contracts_Contactbook');
+  contactQuery.equalTo('UserId', {
+    __type: 'Pointer',
+    className: '_User',
+    objectId: user.id,
+  });
+  contactQuery.notEqualTo('IsDeleted', true);
+  if (await contactQuery.first({ useMasterKey: true })) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Use the OpenSign login flow to authenticate this contact book account.'
+    );
+  }
+});
+
+// Do not let a client with an old session remove the server-side login gate.
+Parse.Cloud.beforeSave(Parse.User, request => {
+  if (!request.original || request.master) return;
+  if (
+    request.object.dirty(CONTACT_BOOK_PASSWORD_UPDATE_REQUIRED) ||
+    request.object.dirty(CONTACT_BOOK_PASSWORD_RESET_SENT_AT) ||
+    request.object.dirty(CONTACT_BOOK_PASSWORD_HAS_BEEN_UPDATED)
+  ) {
+    throw new Parse.Error(
+      Parse.Error.OPERATION_FORBIDDEN,
+      'Password update state can only be changed by the server.'
+    );
+  }
+});
+
 // This afterSave function triggers after an object is added or updated in the specified class, allowing for post-processing logic.
 Parse.Cloud.afterSave('contracts_Document', DocumentAftersave);
 Parse.Cloud.afterSave('contracts_Contactbook', ContactbookAftersave);
