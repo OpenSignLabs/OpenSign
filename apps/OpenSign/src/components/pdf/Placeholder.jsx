@@ -310,6 +310,11 @@ function Placeholder(props) {
   };
   //`handleOnClickSettingIcon` is used set current widget details and open setting of it
   const handleOnClickSettingIcon = () => {
+    if ([textInputWidget, textWidget].includes(props.pos.type)) {
+      const configuredFontSize = Number(props.pos.options?.fontSize) || 12;
+      props.setFontSize?.(configuredFontSize);
+    }
+
     if (props.pos.type === radioButtonWidget) {
       props.setIsRadio(true);
     } else if (props.pos.type === "dropdown") {
@@ -660,18 +665,13 @@ function Placeholder(props) {
       props.containerWH
     );
     const fontSize = (size || 12) * containerScale;
-    // isMinHeight to set text box minimum height
     if (isMinHeight) {
-      if ([textWidget, textInputWidget].includes(props.pos.type)) {
-        const height = [90, 270].includes(props.pos.options?.rotation)
-          ? props.posWidth(props.pos)
-          : props.posHeight(props.pos);
-        return Math.min(height, fontSize * 1.5) + "px";
-      }
-      return fontSize * 1.5 + "px";
-    } else {
-      return fontSize + "px";
+      const minFontSize = [textWidget, textInputWidget].includes(props.pos.type)
+        ? Math.max(2, Math.min(28, fontSize))
+        : fontSize;
+      return minFontSize * 1.5 + "px";
     }
+    return fontSize + "px";
   };
 
   const getCursor = () => {

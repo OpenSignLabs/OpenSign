@@ -4,9 +4,15 @@ export default async function updatePreferences(request) {
   }
   const SignatureType = request.params.SignatureType || [];
   const NotifyOnSignatures = request.params.NotifyOnSignatures;
+  const EnableCompletionMail = request.params.EnableCompletionMail;
   const Timezone = request.params.Timezone;
   const UseNameAsSender = request.params.UseNameAsSender;
-  if (SignatureType?.length > 0 || NotifyOnSignatures !== undefined || Timezone) {
+  if (
+    SignatureType?.length > 0 ||
+    NotifyOnSignatures !== undefined ||
+    EnableCompletionMail !== undefined ||
+    Timezone
+  ) {
     try {
       const orgQuery = new Parse.Query('contracts_Users');
       orgQuery.equalTo('UserId', {
@@ -20,6 +26,9 @@ export default async function updatePreferences(request) {
         newOrg.id = resUser.id;
         if (NotifyOnSignatures !== undefined) {
           newOrg.set('NotifyOnSignatures', NotifyOnSignatures);
+        }
+        if (EnableCompletionMail !== undefined) {
+          newOrg.set('EnableCompletionMail', EnableCompletionMail === true);
         }
         if (Timezone) {
           newOrg.set('Timezone', Timezone);

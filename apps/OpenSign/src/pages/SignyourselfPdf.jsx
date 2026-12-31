@@ -396,7 +396,15 @@ function SignYourSelf() {
         )
       };
       if ([textWidget, textInputWidget].includes(dragTypeValue)) {
-        dropObj.options.fontSize = getFontSizeForHeight(height);
+        const fontSize = Math.min(12, getFontSizeForHeight(height));
+        dropObj.options.fontSize = fontSize;
+        if (fontSize < 12) {
+          const renderedFontSize = Math.max(
+            2,
+            Math.min(12, fontSize * containerScale)
+          );
+          dropObj.Height = (renderedFontSize * 1.5) / containerScale;
+        }
       }
       dropData.push(dropObj);
     } else if (item === "onclick") {
@@ -1133,11 +1141,28 @@ function SignYourSelf() {
     if (getPageNumer.length > 0) {
       const addSignPos = getPageNumer?.[0]?.pos?.map((position) => {
         if (position.key === currWidgetsDetails?.key) {
+          const textSize =
+            fontSize || currWidgetsDetails?.options?.fontSize || 12;
+          const isTextAreaWidget = [textWidget, textInputWidget].includes(
+            position.type
+          );
+          const textAreaDimension = [90, 270].includes(
+            position.options?.rotation
+          )
+            ? "Width"
+            : "Height";
+          const textAreaSize = Math.max(
+            position[textAreaDimension] || 0,
+            Math.ceil(textSize * 1.5)
+          );
           return {
             ...position,
+            ...(isTextAreaWidget && {
+              [textAreaDimension]: textAreaSize
+            }),
             options: {
               ...position.options,
-              fontSize: fontSize || currWidgetsDetails?.options?.fontSize || 12,
+              fontSize: textSize,
               fontColor:
                 fontColor || currWidgetsDetails?.options?.fontColor || "black"
             }

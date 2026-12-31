@@ -162,7 +162,8 @@
     "@graphql-tools/utils": "12.1.0",
     "@intlify/shared": "11.4.14",
     "@intlify/core-base": "^11.4.14",
-    "vue-i18n": "^11.4.14"
+    "vue-i18n": "^11.4.14",
+    "cross-spawn": "7.1.2"
   },
   "engines": {
     "node": "18 || 20 || 22"
